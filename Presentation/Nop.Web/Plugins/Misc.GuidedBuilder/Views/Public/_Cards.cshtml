@@ -1,0 +1,24 @@
+@model IList<BuilderCardModel>
+
+<style>
+    .fms-builder-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; text-align: left; }
+    .fms-builder-card { display: flex; flex-direction: column; gap: 8px; padding: 16px; border: 1px solid rgba(0, 0, 0, .15); }
+    .fms-builder-card__title { margin: 0; font-size: 18px; }
+    .fms-builder-card__text { margin: 0; }
+    .fms-builder-card__link { margin-top: auto; font-weight: 600; text-decoration: underline; }
+    .fms-builder-list__all a { text-decoration: underline; }
+</style>
+
+<ul class="fms-builder-list">
+    @foreach (var card in Model)
+    {
+        <li class="fms-builder-card">
+            <h2 class="fms-builder-card__title">@card.Title@(card.Draft ? " (Draft)" : "")</h2>
+            @if (!string.IsNullOrEmpty(card.Text))
+            {
+                <p class="fms-builder-card__text">@card.Text</p>
+            }
+            <a class="fms-builder-card__link" href="@card.Url" aria-label="Start @card.Title">Start</a>
+        </li>
+    }
+</ul>

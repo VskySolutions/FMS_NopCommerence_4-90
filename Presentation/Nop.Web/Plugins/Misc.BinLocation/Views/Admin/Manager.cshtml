@@ -1,0 +1,134 @@
+@model ManagerModel
+@{
+    Layout = "_AdminLayout";
+    NopHtml.SetActiveMenuItemSystemName(BinLocationDefaults.MenuManager);
+    ViewBag.PageTitle = "Bin locations";
+    var returnQuery = Context.Request.QueryString.Value;
+}
+
+<div class="content-header clearfix">
+    <h1 class="float-left">Bin locations <small>by SKU</small></h1>
+    <div class="float-right">
+        <a asp-action="ExportCsv" class="btn btn-success"><i class="fas fa-download"></i> Export CSV</a>
+    </div>
+</div>
+
+<section class="content">
+    <div class="container-fluid">
+        <partial name="~/Plugins/Misc.BinLocation/Views/Admin/_Nav.cshtml" model="@("Manager")" />
+
+        <div class="card card-default">
+            <div class="card-body">
+                <form method="get" asp-action="Manager" class="form-inline mb-3">
+                    <input name="search" value="@Model.Search" class="form-control form-control-sm mr-2" placeholder="SKU or name" />
+                    <input name="binPrefix" value="@Model.BinPrefix" class="form-control form-control-sm mr-2" placeholder="Bin starts with" />
+                    <select name="filter" class="form-control form-control-sm mr-2">
+                        <option value="All" selected="@(Model.Filter == ManagerFilter.All)">All SKUs</option>
+                        <option value="MissingBin" selected="@(Model.Filter == ManagerFilter.MissingBin)">Missing a bin</option>
+                        <option value="Orphans" selected="@(Model.Filter == ManagerFilter.Orphans)">Bins whose SKU no longer exists</option>
+                    </select>
+                    <div class="form-check mr-2">
+                        <input type="checkbox" name="showNoSkuCombinations" value="true" id="showNoSkuCombinations" class="form-check-input" checked="@Model.ShowNoSkuCombinations" />
+                        <label for="showNoSkuCombinations" class="form-check-label small">Show combinations without a SKU</label>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-search"></i> Search</button>
+                </form>
+
+                @if (!Model.Rows.Any())
+                {
+                    <p class="text-muted">Nothing matches.</p>
+                }
+                else
+                {
+                    <form method="post" asp-action="Save" asp-route-returnQuery="@returnQuery">
+                        <table class="table table-sm table-bordered table-hover table-striped">
+                            <thead>
+                                <tr>
+                                    <th>SKU</th>
+                                    <th>Name</th>
+                                    <th>Parent SKU</th>
+                                    <th class="text-right">Stock</th>
+                                    <th style="width: 18%">Bin</th>
+                                    <th style="width: 18%">Overflow</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (var i = 0; i < Model.Rows.Count; i++)
+                                {
+                                    var row = Model.Rows[i];
+                                    var editable = Model.CanEdit && row.Sku != null;
+                                    <tr class="@(row.ProductId == null ? "table-warning" : "")">
+                                        <td>
+                                            @if (row.Sku == null)
+                                            {
+                                                <span class="text-muted">(no SKU — can't hold a bin)</span>
+                                            }
+                                            else
+                                            {
+                                                @row.Sku
+                                            }
+                                        </td>
+                                        <td>
+                                            @if (row.ProductId != null)
+                                            {
+                                                <a asp-controller="Product" asp-action="Edit" asp-route-id="@row.ProductId">@row.Name</a>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted">No product or combination has this SKU</span>
+                                            }
+                                        </td>
+                                        <td>@row.ParentSku</td>
+                                        <td class="text-right">@row.StockQuantity</td>
+                                        @if (editable)
+                                        {
+                                            <td>
+                                                <input type="hidden" name="rows[@i].Sku" value="@row.Sku" />
+                                                <input type="hidden" name="rows[@i].OriginalBin" value="@row.Bin" />
+                                                <input type="hidden" name="rows[@i].OriginalOverflowBin" value="@row.OverflowBin" />
+                                                <input name="rows[@i].Bin" value="@row.Bin" class="form-control form-control-sm" maxlength="@BinLocationDefaults.BinMaxLength" />
+                                            </td>
+                                            <td><input name="rows[@i].OverflowBin" value="@row.OverflowBin" class="form-control form-control-sm" maxlength="@BinLocationDefaults.BinMaxLength" /></td>
+                                        }
+                                        else
+                                        {
+                                            <td>@row.Bin</td>
+                                            <td>@row.OverflowBin</td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            @if (Model.CanEdit)
+                            {
+                                <button type="submit" class="btn btn-primary"><i class="far fa-save"></i> Save changes on this page</button>
+                            }
+                            <partial name="~/Plugins/Misc.BinLocation/Views/Admin/_Pager.cshtml" model="Model" />
+                        </div>
+                        <p class="text-muted small mb-0">
+                            A SKU listed twice shares one bin. Clearing both fields removes the bin. A combination without a bin uses its product's.
+                        </p>
+                    </form>
+                }
+            </div>
+        </div>
+
+        @if (Model.CanEdit)
+        {
+            <div class="card card-default">
+                <div class="card-header"><h3 class="card-title">Import CSV</h3></div>
+                <div class="card-body">
+                    <form method="post" asp-action="ImportCsv" enctype="multipart/form-data" class="form-inline">
+                        <input type="file" name="file" accept=".csv,text/csv" class="form-control-file mr-2" required />
+                        <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-upload"></i> Import</button>
+                    </form>
+                    <p class="text-muted small mt-2 mb-0">
+                        Columns <code>Sku,Bin,OverflowBin</code>, as the export writes them. Each row replaces that SKU's bin; blank Bin and
+                        OverflowBin remove it. SKUs no product or combination has are reported and skipped.
+                    </p>
+                </div>
+            </div>
+        }
+    </div>
+</section>

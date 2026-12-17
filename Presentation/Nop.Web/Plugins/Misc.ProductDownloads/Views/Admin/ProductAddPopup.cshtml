@@ -1,0 +1,145 @@
+@model Nop.Web.Areas.Admin.Models.Catalog.ProductSearchModel
+@using Nop.Web.Areas.Admin.Models.Catalog
+@using Nop.Web.Framework.Models.DataTables
+@{
+    Layout = "~/Areas/Admin/Views/Shared/_AdminPopupLayout.cshtml";
+    ViewBag.Title = "Add products";
+    var fileId = (int)ViewBag.FileId;
+}
+@* The discount pages' product search: core's own product grid and filters. The form is never submitted; it carries the
+   antiforgery token for the grid and for the add request, which sends the ticked ids comma-joined in one field. *@
+<form id="pd-add-products" asp-controller="ProductDownloadsAdmin" asp-action="LinkProducts" asp-route-id="@fileId" method="post" onsubmit="return false;">
+    <div class="content-header clearfix">
+        <h1 class="float-left">Add products</h1>
+    </div>
+    <section class="content">
+        <div class="container-fluid">
+            <div class="cards-group">
+                <div class="card card-default card-search card-popup">
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-sm-6">
+                                <div class="form-group row">
+                                    <div class="col-sm-5"><nop-label asp-for="SearchProductName" /></div>
+                                    <div class="col-sm-7"><nop-editor asp-for="SearchProductName" /></div>
+                                </div>
+                                <div class="form-group row" @(Model.AvailableCategories.SelectionIsNotPossible() ? Html.Raw("style=\"display:none\"") : null)>
+                                    <div class="col-sm-5"><nop-label asp-for="SearchCategoryId" /></div>
+                                    <div class="col-sm-7"><nop-select asp-for="SearchCategoryId" asp-items="Model.AvailableCategories" /></div>
+                                </div>
+                                <div class="form-group row" @(Model.AvailableCategories.SelectionIsNotPossible() ? Html.Raw("style=\"display:none\"") : null)>
+                                    <div class="col-sm-5"><nop-label asp-for="SearchIncludeSubCategories" /></div>
+                                    <div class="col-sm-7"><nop-editor asp-for="SearchIncludeSubCategories" /></div>
+                                </div>
+                                <div class="form-group row" @(Model.AvailableManufacturers.SelectionIsNotPossible() ? Html.Raw("style=\"display:none\"") : null)>
+                                    <div class="col-sm-5"><nop-label asp-for="SearchManufacturerId" /></div>
+                                    <div class="col-sm-7"><nop-select asp-for="SearchManufacturerId" asp-items="Model.AvailableManufacturers" /></div>
+                                </div>
+                            </div>
+                            <div class="col-sm-6">
+                                <div class="form-group row" @(Model.HideStoresList ? Html.Raw("style=\"display:none\"") : null)>
+                                    <div class="col-sm-5"><nop-label asp-for="SearchStoreId" /></div>
+                                    <div class="col-sm-7"><nop-select asp-for="SearchStoreId" asp-items="Model.AvailableStores" /></div>
+                                </div>
+                                <div class="form-group row">
+                                    <div class="col-sm-5"><nop-label asp-for="SearchProductTypeId" /></div>
+                                    <div class="col-sm-7"><nop-select asp-for="SearchProductTypeId" asp-items="Model.AvailableProductTypes" /></div>
+                                </div>
+                                <div class="form-group row">
+                                    <div class="col-sm-5"><nop-label asp-for="SearchPublishedId" /></div>
+                                    <div class="col-sm-7"><nop-select asp-for="SearchPublishedId" asp-items="Model.AvailablePublishedOptions" /></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-sm-12">
+                                <button type="button" id="search-products" class="btn btn-primary btn-search">
+                                    <i class="fas fa-magnifying-glass"></i> Search
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card card-default">
+                    <div class="card-body">
+                        @await Html.PartialAsync("Table", new DataTablesModel
+                        {
+                            Name = "products-grid",
+                            UrlRead = new DataUrl("ProductList", "Product", null),
+                            SearchButtonId = "search-products",
+                            Length = Model.PageSize,
+                            LengthMenu = Model.AvailablePageSizes,
+                            Filters = new List<FilterParameter>
+                            {
+                                new FilterParameter(nameof(Model.SearchProductName)),
+                                new FilterParameter(nameof(Model.SearchCategoryId)),
+                                new FilterParameter(nameof(Model.SearchIncludeSubCategories), typeof(bool)),
+                                new FilterParameter(nameof(Model.SearchManufacturerId)),
+                                new FilterParameter(nameof(Model.SearchStoreId)),
+                                new FilterParameter(nameof(Model.SearchWarehouseId)),
+                                new FilterParameter(nameof(Model.SearchVendorId)),
+                                new FilterParameter(nameof(Model.SearchProductTypeId)),
+                                new FilterParameter(nameof(Model.SearchPublishedId))
+                            },
+                            ColumnCollection = new List<ColumnProperty>
+                            {
+                                new ColumnProperty(nameof(ProductModel.Id))
+                                {
+                                    IsMasterCheckBox = true,
+                                    Render = new RenderCheckBox("SelectedProductIds"),
+                                    ClassName = NopColumnClassDefaults.CenterAll,
+                                    Width = "50"
+                                },
+                                new ColumnProperty(nameof(ProductModel.Sku)) { Title = "SKU", Width = "200" },
+                                new ColumnProperty(nameof(ProductModel.Name)) { Title = "Product" },
+                                new ColumnProperty(nameof(ProductModel.Published))
+                                {
+                                    Title = "Published",
+                                    Width = "100",
+                                    ClassName = NopColumnClassDefaults.CenterAll,
+                                    Render = new RenderBoolean()
+                                }
+                            }
+                        })
+                    </div>
+                    <div class="card-footer">
+                        <button type="button" id="pd-add-selected" class="btn btn-primary">
+                            <i class="fas fa-link"></i> Add selected products
+                        </button>
+                        <span id="pd-add-status" class="ml-2 text-danger" role="status"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</form>
+<script>
+    $(function () {
+        $('#pd-add-selected').on('click', function () {
+            var ids = $('input[name="SelectedProductIds"]:checked').map(function () { return this.value; }).get();
+            var $status = $('#pd-add-status');
+            if (!ids.length) {
+                $status.text('Tick at least one product.');
+                return;
+            }
+            var $btn = $(this).prop('disabled', true);
+            $status.text('');
+            $.post('@Url.Action("LinkProducts", "ProductDownloadsAdmin", new { area = "Admin", id = fileId })', {
+                productIds: ids.join(','),
+                __RequestVerificationToken: $('#pd-add-products input[name="__RequestVerificationToken"]').val()
+            }).done(function (result) {
+                if (result.success) {
+                    try { window.opener.location.reload(); } catch (e) { }
+                    window.close();
+                } else {
+                    $btn.prop('disabled', false);
+                    $status.text(result.error);
+                }
+            }).fail(function (xhr) {
+                $btn.prop('disabled', false);
+                $status.text('Could not add them: ' + xhr.status + ' ' + xhr.statusText);
+            });
+        });
+    });
+</script>

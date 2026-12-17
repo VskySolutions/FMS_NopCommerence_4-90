@@ -1,0 +1,28 @@
+@model (string Key, DateTime Date)
+@{
+    const string P = CustomerProfileDefaults.LocalePrefix;
+}
+<div id="customer-profile-expiry-home" class="customer-profile-expiry-notice" role="status"
+     style="position:relative;padding:10px 40px 10px 10px;margin:12px 0;background:#fff6e0;border:1px solid #f0c36d">
+    @string.Format(T(P + Model.Key).Text, Model.Date.ToShortDateString())
+    <a href="@Url.RouteUrl(CustomerProfileDefaults.RouteTaxExemption)" style="text-decoration:underline">@T(P + "TaxExemption.Banner.Link")</a>
+    <button type="button" aria-label="@T("Common.Close")"
+            style="position:absolute;top:4px;right:6px;padding:0 6px;background:none;border:0;color:inherit;font-size:20px;line-height:1.4;cursor:pointer">&times;</button>
+</div>
+@* Remembered per notice and date, so an expired notice or a later certificate's notice still shows *@
+<script>
+    (function () {
+        var notice = document.getElementById('customer-profile-expiry-home');
+        var key = 'customerProfileExpiryDismissed:@(Model.Key):@Model.Date.ToString("yyyy-MM-dd")';
+        // Storage can be blocked: then the X still closes it, just not for good
+            var get = function () { try { return localStorage.getItem(key); } catch (e) { return null; } };
+            if (get()) {
+            notice.remove();
+            return;
+        }
+        notice.querySelector('button').addEventListener('click', function () {
+            notice.remove();
+            try { localStorage.setItem(key, '1'); } catch (e) { }
+        });
+    })();
+</script>

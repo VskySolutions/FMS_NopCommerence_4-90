@@ -1,0 +1,18 @@
+﻿@model FoxNetSoft.Plugin.Payments.SquareWebPayments.Models.PaymentInfoModel
+@using FoxNetSoft.Plugin.Payments.SquareWebPayments.Extensions
+@{
+    Layout = "";
+}
+<div class="message-error">
+    <ul>
+        @foreach (var warning in Model.Warnings)
+        {
+            <li>@warning</li>
+        }
+    </ul>
+</div>
+<script>
+   $(document).ready(function () {
+      $('.payment-info-next-step-button, .confirm-order-button').hide();
+   });
+</script>

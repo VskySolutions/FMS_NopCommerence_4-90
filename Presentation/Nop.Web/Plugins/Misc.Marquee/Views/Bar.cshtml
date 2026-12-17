@@ -1,0 +1,193 @@
+@model IReadOnlyList<MarqueeMessage>
+
+@* FMS theme tokens with fallbacks, so the bar still reads on another theme *@
+<style>
+    .fms-marquee {
+        background-color: var(--navy-700, #163a6b);
+        color: var(--on-navy, #fff);
+        border-bottom: 1px solid rgba(255, 255, 255, .12);
+        font: 400 13px/20px var(--font-sans, system-ui, sans-serif);
+    }
+    .fms-marquee__inner { display: flex; align-items: center; gap: 12px; min-height: 36px; }
+    .fms-marquee__viewport { flex: 1; min-width: 0; overflow: hidden; }
+    .fms-marquee__track { display: flex; }
+    .fms-marquee__list {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 2px 0;
+        width: 100%;
+        margin: 0;
+        padding: 6px 0;
+        list-style: none;
+    }
+    .fms-marquee__item { display: flex; align-items: center; }
+    /* while scrolling every item gets a dot, so the seam between the two copies has one too */
+    .fms-marquee__item + .fms-marquee__item::before,
+    .fms-marquee.is-scrolling .fms-marquee__item::before {
+        content: "";
+        width: 4px;
+        height: 4px;
+        margin: 0 14px;
+        border-radius: 50%;
+        background-color: rgba(255, 255, 255, .45);
+    }
+    .fms-marquee a {
+        color: inherit;
+        text-decoration: underline;
+        text-decoration-color: rgba(255, 255, 255, .5);
+        text-underline-offset: 3px;
+        transition: text-decoration-color .15s ease;
+    }
+    .fms-marquee a:hover { text-decoration-color: currentColor; }
+    .fms-marquee a:focus-visible,
+    .fms-marquee__pause:focus-visible { outline: 2px solid var(--on-navy, #fff); outline-offset: 2px; }
+
+    /* one line: while measuring, and while scrolling */
+    .fms-marquee.is-measuring .fms-marquee__list,
+    .fms-marquee.is-scrolling .fms-marquee__list { flex-wrap: nowrap; width: max-content; white-space: nowrap; }
+    .fms-marquee.is-scrolling .fms-marquee__viewport {
+        -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+        mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+    }
+    .fms-marquee.is-scrolling .fms-marquee__track { width: max-content; animation: fms-marquee-scroll linear infinite; }
+    .fms-marquee.is-paused .fms-marquee__track { animation-play-state: paused; }
+    /* mouse only: a tap leaves :hover stuck on touch screens, so Play would do nothing until the next tap elsewhere */
+    @@media (hover: hover) {
+        .fms-marquee.is-scrolling:hover .fms-marquee__track { animation-play-state: paused; }
+    }
+    @@keyframes fms-marquee-scroll { to { transform: translateX(-50%); } }
+
+    .fms-marquee__pause {
+        flex: none;
+        min-height: 28px;
+        padding: 0 10px;
+        border: 1px solid rgba(255, 255, 255, .4);
+        border-radius: var(--radius-sm, 2px);
+        background: transparent;
+        color: inherit;
+        font: 600 12px/1 var(--font-sans, system-ui, sans-serif);
+        cursor: pointer;
+        transition: background-color .15s ease, border-color .15s ease;
+    }
+    @@media (hover: hover) {
+        .fms-marquee__pause:hover { border-color: var(--on-navy, #fff); background-color: rgba(255, 255, 255, .1); }
+    }
+    .fms-marquee__pause:active { background-color: rgba(255, 255, 255, .2); }
+    .fms-marquee__pause[hidden] { display: none; }
+
+    @@media (pointer: coarse) {
+        .fms-marquee__inner { min-height: 44px; }
+        .fms-marquee a { display: inline-block; padding: 12px 0; }
+        .fms-marquee__list { padding: 0; }
+        .fms-marquee__pause { min-height: 44px; min-width: 44px; }
+    }
+    /* too long for one line under reduced motion: one message a line, no dots starting the lines */
+    .fms-marquee.is-stacked .fms-marquee__list { flex-direction: column; }
+    .fms-marquee.is-stacked .fms-marquee__item::before,
+    .fms-marquee.is-wrapped .fms-marquee__item::before { display: none; }
+    /* wrapped for a keyboard user: a dot could start a line, so space the messages instead */
+    .fms-marquee.is-wrapped .fms-marquee__list { column-gap: 32px; }
+    @@media (prefers-reduced-motion: reduce) {
+        .fms-marquee .fms-marquee__track { animation: none; }
+    }
+</style>
+
+<div class="fms-marquee" data-fms-marquee role="region" aria-label="Store announcements">
+    <div class="fms-wrap fms-marquee__inner">
+        <div class="fms-marquee__viewport">
+            <div class="fms-marquee__track">
+                <ul class="fms-marquee__list">
+                    @foreach (var message in Model)
+                    {
+                        <li class="fms-marquee__item">
+                            @if (message.Url != null)
+                            {
+                                <a href="@message.Url">@message.Text</a>
+                            }
+                            else
+                            {
+                                @message.Text
+                            }
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+        <button type="button" class="fms-marquee__pause" hidden>Pause</button>
+    </div>
+</div>
+
+@* Scrolls only when one line overflows; under reduced motion it stacks one message a line instead, and without script it wraps *@
+<script>
+    (function () {
+        var bar = document.querySelector('[data-fms-marquee]');
+        if (!bar)
+            return;
+        var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var viewport = bar.querySelector('.fms-marquee__viewport');
+        var track = bar.querySelector('.fms-marquee__track');
+        var list = track.firstElementChild;
+        var button = bar.querySelector('.fms-marquee__pause');
+        var KEY = 'fms-marquee-paused';
+        // the window, not the bar: the Pause button narrows the bar, and a phone's address bar fires height-only resizes
+        var width = window.innerWidth;
+
+        function setPaused(paused) {
+            bar.classList.toggle('is-paused', paused);
+            button.textContent = paused ? 'Play' : 'Pause';
+            try { paused ? sessionStorage.setItem(KEY, '1') : sessionStorage.removeItem(KEY); } catch (e) { }
+        }
+
+        function fit() {
+            if (list.nextElementSibling) track.removeChild(list.nextElementSibling);
+            bar.classList.remove('is-scrolling', 'is-stacked', 'is-wrapped');
+            bar.classList.add('is-measuring');
+            // measure without the button, which would otherwise take room and keep itself showing after a widen
+            button.hidden = true;
+            var overflow = list.offsetWidth > viewport.clientWidth + 1;
+            bar.classList.remove('is-measuring');
+            button.hidden = !overflow || still;
+            if (!overflow) return;
+            if (still) {
+                bar.classList.add('is-stacked');
+                return;
+            }
+
+            var copy = list.cloneNode(true);
+            copy.setAttribute('aria-hidden', 'true');
+            Array.prototype.forEach.call(copy.querySelectorAll('a'), function (a) { a.tabIndex = -1; });
+            track.appendChild(copy);
+            bar.classList.add('is-scrolling');
+            // about 45px a second, a comfortable reading pace
+            track.style.animationDuration = Math.max(10, Math.round(list.offsetWidth / 45)) + 's';
+        }
+
+        // Keyboard focus only: a click or tap also focuses the link, and wrapping then would move it out from under the pointer
+        viewport.addEventListener('focusin', function (e) {
+            if (!bar.classList.contains('is-scrolling')) return;
+            try { if (!e.target.matches(':focus-visible')) return; } catch (err) { }
+            track.removeChild(list.nextElementSibling);
+            bar.classList.remove('is-scrolling');
+            bar.classList.add('is-wrapped');
+        });
+        viewport.addEventListener('focusout', function (e) {
+            if (!viewport.contains(e.relatedTarget)) fit();
+        });
+
+        button.addEventListener('click', function () { setPaused(!bar.classList.contains('is-paused')); });
+
+        var paused = false;
+        try { paused = sessionStorage.getItem(KEY) === '1'; } catch (e) { }
+        setPaused(paused);
+
+        fit();
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+        window.addEventListener('resize', function () {
+            if (window.innerWidth === width) return;
+            width = window.innerWidth;
+            fit();
+        });
+    })();
+</script>

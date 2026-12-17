@@ -1,0 +1,32 @@
+@model HomepageNewsItemsModel
+
+@using Nop.Core.Domain.News
+
+@* FMS: live news (Content management > News items), styled like the store's own homepage sections.
+   Turn on in Settings > News settings > "Show news on main page". *@
+@if (Model.NewsItems.Count > 0)
+{
+    <section class="news-list-homepage fms-band fms-news">
+        <div class="fms-news__inner">
+            <header class="fms-band-head">
+                <p class="fms-band-head__eyebrow">Latest updates</p>
+                <h2 class="fms-band-head__title">FMS News</h2>
+            </header>
+            <div class="fms-news__grid">
+                @foreach (var item in Model.NewsItems)
+                {
+                    var url = await NopUrl.RouteGenericUrlAsync<NewsItem>(new { SeName = item.SeName });
+                    <article class="fms-news__card">
+                        <time datetime="@item.CreatedOn.ToString("yyyy-MM-dd")" class="fms-news__date">@item.CreatedOn.ToString("MMMM d, yyyy")</time>
+                        <h3 class="fms-news__title"><a href="@url">@item.Title</a></h3>
+                        <div class="fms-news__short">@Html.Raw(item.Short)</div>
+                        <span class="fms-news__more" aria-hidden="true">Read more</span>
+                    </article>
+                }
+            </div>
+            <div class="fms-news__all">
+                <a class="fms-btn-outline" href="@Url.RouteUrl(NopRouteNames.General.NEWS)">View news archive</a>
+            </div>
+        </div>
+    </section>
+}

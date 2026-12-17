@@ -1,0 +1,140 @@
+@model ConfigurationModel
+@{
+    Layout = "_AdminLayout";
+    NopHtml.SetActiveMenuItemSystemName(TaxJarDefaults.MenuFms);
+    ViewBag.PageTitle = "TaxJar";
+    const string P = TaxJarDefaults.LocalePrefix + "Settings.";
+}
+
+<div class="content-header clearfix">
+    <h1 class="float-left">TaxJar <small>sales tax</small></h1>
+</div>
+
+<section class="content">
+    <div class="container-fluid">
+        <form asp-action="Configure" method="post">
+            <div class="card card-default">
+                <div class="card-header"><h3 class="card-title">Settings</h3></div>
+                <div class="card-body">
+                    <p>
+                        Tax is calculated by TaxJar only while TaxJar is the primary provider under
+                        <a href="@Url.Content("~/Admin/Tax/Providers")">Configuration → Tax providers</a>.
+                        US addresses only: orders shipping outside the US are charged no tax and aren't reported.
+                        If TaxJar can't be reached, checkout carries on with no tax and the error is written to the log.
+                        A US address TaxJar can't use (a bad ZIP, or one not in the state) stops the order at Confirm until the customer fixes it.
+                    </p>
+                    <div class="form-group row">
+                        <div class="col-md-3"><nop-label asp-for="ApiToken" /></div>
+                        <div class="col-md-9">
+                            <input asp-for="ApiToken" type="password" autocomplete="new-password" class="form-control"
+                                   placeholder="@(Model.HasToken ? "Saved (hidden)" : "Not set")" value="" />
+                            <small class="form-text text-muted">@T(P + "ApiToken.Hint")</small>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><nop-label asp-for="UseSandbox" /></div>
+                        <div class="col-md-9"><nop-editor asp-for="UseSandbox" /><small class="form-text text-muted">@T(P + "UseSandbox.Hint")</small></div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><nop-label asp-for="CheckoutOnly" /></div>
+                        <div class="col-md-9"><nop-editor asp-for="CheckoutOnly" /><small class="form-text text-muted">@T(P + "CheckoutOnly.Hint")</small></div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><nop-label asp-for="SkipProductRates" /></div>
+                        <div class="col-md-9"><nop-editor asp-for="SkipProductRates" /><small class="form-text text-muted">@T(P + "SkipProductRates.Hint")</small></div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><nop-label asp-for="FeeAsShipping" /></div>
+                        <div class="col-md-9">
+                            <select asp-for="FeeAsShipping" class="form-control">
+                                <option value="True">Shipping (TaxJar applies each state's shipping rules)</option>
+                                <option value="False">Taxable line item (taxed like general goods)</option>
+                            </select>
+                            <small class="form-text text-muted">@T(P + "FeeAsShipping.Hint")</small>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><nop-label asp-for="ReportTransactions" /></div>
+                        <div class="col-md-9"><nop-editor asp-for="ReportTransactions" /><small class="form-text text-muted">@T(P + "ReportTransactions.Hint")</small></div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><nop-label asp-for="CashBasis" /></div>
+                        <div class="col-md-9"><nop-editor asp-for="CashBasis" /><small class="form-text text-muted">@T(P + "CashBasis.Hint")</small></div>
+                    </div>
+                    <div class="form-group row" id="pnlReportOnPlacementMethods">
+                        <div class="col-md-3"><nop-label asp-for="ReportOnPlacementMethods" /></div>
+                        <div class="col-md-9"><nop-editor asp-for="ReportOnPlacementMethods" /><small class="form-text text-muted">@T(P + "ReportOnPlacementMethods.Hint")</small></div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><nop-label asp-for="ExemptionType" /></div>
+                        <div class="col-md-9">
+                            <select asp-for="ExemptionType" class="form-control">
+                                <option value="wholesale">Wholesale / resale</option>
+                                <option value="government">Government</option>
+                                <option value="other">Other</option>
+                            </select>
+                            <small class="form-text text-muted">@T(P + "ExemptionType.Hint")</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card card-default">
+                <div class="card-header"><h3 class="card-title">Tax categories</h3></div>
+                <div class="card-body">
+                    <p>
+                        Pick the TaxJar category for each nopCommerce tax category. Products with no code are taxed as general goods.
+                        Shipping is sent separately and TaxJar decides whether it is taxable in the customer's state.
+                    </p>
+                    @if (!Model.HasToken)
+                    {
+                        <div class="alert alert-info">Save an API token to load TaxJar's categories.</div>
+                    }
+                    else if (Model.CategoriesError != null)
+                    {
+                        <div class="alert alert-danger">Could not reach TaxJar: @Model.CategoriesError. Check the token and the sandbox setting. You can still type codes below.</div>
+                    }
+                    else
+                    {
+                        <div class="alert alert-success">Connected to TaxJar@(Model.UseSandbox ? " (sandbox)" : string.Empty).</div>
+                    }
+                    <table class="table table-sm table-bordered">
+                        <thead><tr><th>nopCommerce tax category</th><th>TaxJar category</th></tr></thead>
+                        <tbody>
+                            @for (var i = 0; i < Model.Categories.Count; i++)
+                            {
+                                <tr>
+                                    <td>
+                                        @Model.Categories[i].Name
+                                        <input type="hidden" asp-for="Categories[i].Id" />
+                                    </td>
+                                    <td>
+                                        @if (Model.TaxJarCategories.Any())
+                                        {
+                                            <select asp-for="Categories[i].Code" asp-items="Model.TaxJarCategories" class="form-control">
+                                                <option value="">General (no code)</option>
+                                            </select>
+                                        }
+                                        else
+                                        {
+                                            <input asp-for="Categories[i].Code" class="form-control" placeholder="e.g. 20010" />
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </div>
+            </div>
+        </form>
+        <script>
+            // Only used with Cash basis off (accrual)
+            $(function () {
+                var toggle = function () { $('#pnlReportOnPlacementMethods').toggle(!$('#CashBasis').is(':checked')); };
+                $('#CashBasis').on('change', toggle);
+                toggle();
+            });
+        </script>
+    </div>
+</section>

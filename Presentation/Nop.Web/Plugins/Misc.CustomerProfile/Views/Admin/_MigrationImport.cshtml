@@ -1,0 +1,108 @@
+@model SettingsModel
+@using Nop.Plugin.Misc.CustomerProfile.Logic
+@{
+    const string P = CustomerProfileDefaults.LocalePrefix + "Migration.";
+    var report = Model.Migration;
+}
+
+<section class="content">
+    <div class="container-fluid">
+        <div class="card card-default" id="migration-import">
+            <div class="card-header"><h3 class="card-title">@T(P + "Title")</h3></div>
+            <div class="card-body">
+                <p>@T(P + "Hint")</p>
+
+                @* A separate form: the settings form above posts to Configure *@
+                <form asp-action="MigrationImport" method="post" enctype="multipart/form-data">
+                    <div class="form-group">
+                        <input type="file" name="zip" accept=".zip" class="form-control-file" required />
+                    </div>
+                    <div class="form-group">
+                        <label class="mr-3">
+                            <input type="checkbox" name="dryRun" value="true" checked />
+                            @T(P + "DryRun")
+                        </label>
+                        <input type="hidden" name="dryRun" value="false" />
+                        <small class="form-text text-muted">@T(P + "DryRun.Hint")</small>
+                    </div>
+                    <div class="form-group">
+                        <label>
+                            <input type="checkbox" name="confirmExpiredEmails" value="true" />
+                            @T(P + "ConfirmExpired")
+                        </label>
+                        <input type="hidden" name="confirmExpiredEmails" value="false" />
+                    </div>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-file-import"></i> @T(P + "Run")</button>
+                </form>
+
+                @if (report != null)
+                {
+                    <hr />
+                    <h4>@(report.DryRun ? T(P + "Result.DryRun") : T(P + "Result.Real"))</h4>
+
+                    @if (report.NeedsConfirmation)
+                    {
+                        <div class="alert alert-warning">@T(P + "NeedsConfirmation")</div>
+                    }
+
+                    @foreach (var error in report.Errors)
+                    {
+                        <div class="alert alert-danger">@error</div>
+                    }
+
+                    @if (report.CustomersToEmailAsExpired > 0)
+                    {
+                        <div class="alert alert-warning">
+                            <strong>@string.Format(T(P + "ExpiredWarning").Text, report.CustomersToEmailAsExpired)</strong>
+                        </div>
+                    }
+                    @if (report.CustomersToRemind > 0)
+                    {
+                        <div class="alert alert-info">@string.Format(T(P + "ReminderInfo").Text, report.CustomersToRemind, report.ReminderDays)</div>
+                    }
+
+                    <p>
+                        @T(P + "Outcome.Imported"): <strong>@report.Count(MigrationOutcome.Imported)</strong> ·
+                        @T(P + "Outcome.Updated"): <strong>@report.Count(MigrationOutcome.Updated)</strong> ·
+                        @T(P + "Outcome.Skipped"): <strong>@report.Count(MigrationOutcome.Skipped)</strong> ·
+                        @T(P + "Outcome.Note"): <strong>@report.Count(MigrationOutcome.Note)</strong>
+                        <a class="btn btn-default btn-sm ml-3" download="migration-import-@(report.DryRun ? "dry-run" : "results").csv"
+                           href="data:text/csv;base64,@Convert.ToBase64String(Csv.Encoding.GetPreamble().Concat(Csv.Encoding.GetBytes(report.ToCsv())).ToArray())">
+                            <i class="fas fa-download"></i> @T(P + "DownloadCsv")
+                        </a>
+                    </p>
+
+                    @if (report.Rows.Any())
+                    {
+                        <div style="max-height: 600px; overflow: auto">
+                            <table class="table table-bordered table-sm table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>@T(P + "Column.File")</th>
+                                        <th>@T(P + "Column.Line")</th>
+                                        <th>@T(P + "Column.Customer")</th>
+                                        <th>@T(P + "Column.Outcome")</th>
+                                        <th>@T(P + "Column.Reason")</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @* Notes first: they're the rows to read, such as dealers missing their BMW role on 4.50 *@
+                                    @foreach (var row in report.Rows.OrderBy(r => r.Outcome == MigrationOutcome.Note ? 0 : 1))
+                                    {
+                                        <tr class="@(row.Outcome switch { MigrationOutcome.Skipped => "table-warning", MigrationOutcome.Note => "table-info", _ => "" })">
+                                            <td>@row.File</td>
+                                            <td>@row.Line</td>
+                                            <td>@row.CustomerId <small class="text-muted">@row.Email</small></td>
+                                            <td>@T(P + "Outcome." + row.Outcome)</td>
+                                            <td>@row.Reason</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+</section>

@@ -1,0 +1,97 @@
+@model AdminCertificateListModel
+@inject Nop.Services.Helpers.IDateTimeHelper DateTimeHelper
+@inject Nop.Plugin.Misc.CustomerProfile.Services.IIssuingStateService IssuingStateService
+@{
+    const string P = CustomerProfileDefaults.LocalePrefix;
+    var states = await IssuingStateService.GetStatesAsync();
+    var asEntered = T(P + "TaxExemption.IssuingState.AsEntered").Text;
+}
+
+@if (!Model.History)
+{
+<p>
+    @if (Model.CurrentValid != null)
+    {
+        <span class="badge badge-success">@T(P + "TaxExemption.State.Approved")</span>
+        @string.Format(T(P + "TaxExemption.Status.Valid").Text, Model.CurrentValid.ExpiresOn!.Value.ToShortDateString())
+        @if (Model.CurrentValid.ExemptionReason != ExemptionReason.NotSet)
+        {
+            <text>(@T(P + "TaxExemption.Reason." + Model.CurrentValid.ExemptionReason))</text>
+        }
+    }
+    else if (Model.HasPending)
+    {
+        <span class="badge badge-warning">@T(P + "TaxExemption.State.PendingReview")</span>
+        @T(P + "TaxExemption.Status.Pending")
+    }
+    else
+    {
+        @T(P + "TaxExemption.Status.None")
+    }
+</p>
+
+if (Model.IsTaxExempt && Model.CurrentValid == null)
+{
+    <div class="alert alert-warning py-2">@T(P + "TaxExemption.Warning.ExemptWithoutCertificate")</div>
+}
+}
+
+@if (Model.Certificates.Any())
+{
+    <table class="table table-sm table-bordered">
+        <thead>
+            <tr>
+                <th>@T(P + "TaxExemption.UploadedOn")</th>
+                <th>@T(P + "TaxExemption.State")</th>
+                <th>@T(P + "TaxExemption.ExpiresOn")</th>
+                <th>@T(P + "TaxExemption.Reason")</th>
+                <th>@T(P + "TaxExemption.IssuingState")</th>
+                <th>@T(P + "TaxExemption.Reviewed")</th>
+                <th>@T(P + "TaxExemption.ReviewNote")</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var cert in Model.Certificates)
+            {
+                var badge = cert.State switch
+                {
+                    CertificateState.Approved => "badge-success",
+                    CertificateState.PendingReview => "badge-warning",
+                    CertificateState.Rejected or CertificateState.Expired => "badge-danger",
+                    _ => "badge-secondary"
+                };
+                <tr>
+                    <td>
+                        @((await DateTimeHelper.ConvertToUserTimeAsync(cert.UploadedOnUtc, DateTimeKind.Utc)).ToShortDateString())
+                        <br /><small class="text-muted">
+                            @(cert.UploadedByCustomerId == Model.CustomerId ? T(P + "TaxExemption.UploadedBy.Customer") : T(P + "TaxExemption.UploadedBy.Admin"))
+                        </small>
+                    </td>
+                    <td><span class="badge @badge">@T(P + "TaxExemption.State." + cert.State)</span></td>
+                    <td>@cert.ExpiresOn?.ToShortDateString()</td>
+                    <td>@T(P + "TaxExemption.Reason." + cert.ExemptionReason)</td>
+                    <td>@IssuingStates.Display(cert.IssuingState, states, asEntered)</td>
+                    <td>
+                        @if (cert.ReviewedOnUtc is { } reviewedOn)
+                        {
+                            @((await DateTimeHelper.ConvertToUserTimeAsync(reviewedOn, DateTimeKind.Utc)).ToShortDateString())
+                            <br /><small class="text-muted">@Model.Reviewers.GetValueOrDefault(cert.ReviewedByCustomerId ?? 0)</small>
+                        }
+                    </td>
+                    <td>@cert.ReviewNote</td>
+                    <td style="min-width: 260px">
+                        <a class="btn btn-default btn-xs" target="_blank" rel="noopener"
+                           href="@Url.Action("CertificateFile", "CustomerProfileAdmin", new { area = "Admin", id = cert.Id })">
+                            <i class="far fa-file"></i> @T(P + "TaxExemption.View")
+                        </a>
+                        @if (Model.CanEdit && !Model.History && cert.State == CertificateState.PendingReview)
+                        {
+                            <partial name="~/Plugins/Misc.CustomerProfile/Views/Admin/_CertificateReview.cshtml" model="cert" />
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

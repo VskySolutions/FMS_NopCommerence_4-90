@@ -1,0 +1,14 @@
+{
+  "Group": "Misc",
+  "FriendlyName": "FAQ",
+  "SystemName": "Misc.Faq",
+  "Version": "2.00",
+  "SupportedVersions": [ "4.90" ],
+  "Author": "Custom",
+  "DisplayOrder": 1,
+  "FileName": "Nop.Plugin.Misc.Faq.dll",
+  "Description": "The FAQ page at /frequently-asked-questions: categories with their questions as click-to-open answers, edited under FMS Plugins > FAQ. Replaces NopStation's FAQ, with a one-time import of its questions",
+  "LimitedToStores": [],
+  "LimitedToCustomerRoles": [],
+  "DependsOnSystemNames": []
+}

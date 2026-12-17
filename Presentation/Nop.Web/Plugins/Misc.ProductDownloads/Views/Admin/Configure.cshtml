@@ -1,0 +1,162 @@
+@model ConfigureModel
+@{
+    Layout = "_AdminLayout";
+    NopHtml.SetActiveMenuItemSystemName(ProductDownloadsDefaults.MenuSettings);
+    ViewBag.PageTitle = "Product downloads";
+    var disabled = Model.CanConfigure ? null : "disabled";
+}
+
+<div class="content-header clearfix">
+    <h1 class="float-left">Product downloads <small>settings &amp; import</small></h1>
+</div>
+
+<section class="content">
+    <div class="container-fluid">
+        <partial name="~/Plugins/Misc.ProductDownloads/Views/Admin/_Nav.cshtml" model="@("Configure")" />
+
+        <form asp-action="Configure" method="post">
+            <div class="card card-default">
+                <div class="card-header"><h3 class="card-title">Settings</h3></div>
+                <div class="card-body">
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="Heading">Heading on the product page</label></div>
+                        <div class="col-md-9"><input asp-for="Heading" class="form-control" maxlength="100" disabled="@disabled" /></div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="BlockedExtensions">Blocked extensions</label></div>
+                        <div class="col-md-9">
+                            <input asp-for="BlockedExtensions" class="form-control" disabled="@disabled" />
+                            <small class="form-text text-muted">Refused on upload, any case. Separate with spaces. Default: @FileRules.DefaultBlockedExtensions</small>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="MaxFileSizeMb">Largest file (MB)</label></div>
+                        <div class="col-md-9">
+                            <input asp-for="MaxFileSizeMb" type="number" min="1" max="200" class="form-control" style="max-width: 120px" disabled="@disabled" />
+                            <small class="form-text text-muted">Files are stored in the database. Above 28 MB, IIS also needs a higher maxAllowedContentLength (see the Readme).</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card card-default">
+                <div class="card-header"><h3 class="card-title">Library page (<a href="@("/" + ProductDownloadsDefaults.LibraryPath)" target="_blank" rel="noopener">/@ProductDownloadsDefaults.LibraryPath</a>)</h3></div>
+                <div class="card-body">
+                    @if (Model.SlugOwner != null)
+                    {
+                        <div class="alert alert-warning">
+                            The SEO name <code>@ProductDownloadsDefaults.LibraryPath</code> belongs to @Model.SlugOwner.
+                            @(Model.LibraryEnabled ? "While the library is on, /" + ProductDownloadsDefaults.LibraryPath + " shows the library, so that page can't be reached there."
+                                                   : "Once the library is on, /" + ProductDownloadsDefaults.LibraryPath + " shows the library instead of that page.")
+                            Unpublish it, or give it another SEO name, before or when you turn the library on.
+                        </div>
+                    }
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="LibraryEnabled">Enabled</label></div>
+                        <div class="col-md-9">
+                            <input asp-for="LibraryEnabled" disabled="@disabled" />
+                            <small class="form-text text-muted">Off: /@ProductDownloadsDefaults.LibraryPath isn't the library (it's a 404, or whatever else has that SEO name) and the page isn't in the sitemap. The plugin adds no menu link: add a Custom link to /@ProductDownloadsDefaults.LibraryPath in Content management &gt; Menus.</small>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="LibraryTitle">Page title</label></div>
+                        <div class="col-md-9"><input asp-for="LibraryTitle" class="form-control" maxlength="100" disabled="@disabled" /></div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="LibraryMetaDescription">Meta description</label></div>
+                        <div class="col-md-9"><input asp-for="LibraryMetaDescription" class="form-control" maxlength="300" disabled="@disabled" /></div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="LibrarySections">Sections</label></div>
+                        <div class="col-md-9">
+                            <textarea asp-for="LibrarySections" rows="10" class="form-control" disabled="@disabled"></textarea>
+                            <small class="form-text text-muted">One per line, in page order. A file shows on the page when it has one of these sections and Show in library is ticked. Renaming a section here doesn't move its files: set them again (Files, bulk action).</small>
+                        </div>
+                    </div>
+                    @if (Model.CanConfigure)
+                    {
+                        <button type="submit" class="btn btn-primary"><i class="far fa-save"></i> Save</button>
+                    }
+                </div>
+            </div>
+        </form>
+
+        @if (Model.CanConfigure)
+        {
+            <div class="card card-default">
+                <div class="card-header"><h3 class="card-title">Import library sections</h3></div>
+                <div class="card-body">
+                    <p>
+                        A CSV with the columns <code>File (old name)</code>, <code>Section</code> and <code>Show in library</code> (Yes/No);
+                        other columns are ignored. Each row finds its file by the old store's file name (imported files), or else by a
+                        <code>Document title</code> equal to a file's title or download name (files uploaded by hand).
+                        Save the sections above first: a row whose section isn't in the list is skipped.
+                    </p>
+                    <form asp-action="ImportSections" method="post" enctype="multipart/form-data">
+                        <div class="form-row">
+                            <div class="col-md-4">
+                                <label for="sections-csv">CSV</label>
+                                <input id="sections-csv" type="file" name="csv" accept=".csv,text/csv" class="form-control-file" required />
+                            </div>
+                            <div class="col-md-8 d-flex align-items-end">
+                                <div class="mr-3">
+                                    <input id="sections-dryRun" type="checkbox" name="dryRun" value="true" checked />
+                                    <label for="sections-dryRun">Dry run</label>
+                                </div>
+                                <div class="mr-3">
+                                    <input id="sections-setTitles" type="checkbox" name="setTitles" value="true" />
+                                    <label for="sections-setTitles">Set titles from Document title</label>
+                                </div>
+                                <button type="submit" class="btn btn-primary"><i class="fas fa-upload"></i> Import</button>
+                            </div>
+                        </div>
+                    </form>
+                    <p class="text-muted small mt-2 mb-0">
+                        Titles show on the library page and on product pages. Files from the old store were all imported as "Installation Instructions",
+                        so tick Set titles to name each one after its Document title. A dry run changes nothing. Running it again changes only what differs.
+                    </p>
+                </div>
+            </div>
+        }
+
+        @if (Model.CanImport)
+        {
+            <div class="card card-default">
+                <div class="card-header"><h3 class="card-title">Import from the old store</h3></div>
+                <div class="card-body">
+                    <p>
+                        Brings over the old 4.50 store's installation instructions (<code>Product.InstructionFilePath</code>, served from
+                        <code>/@ProductDownloadsDefaults.LegacyFolder/</code>) and its product sample downloads. Run this query on the old
+                        database and save the result as CSV <strong>with column headers</strong>:
+                    </p>
+                    <pre class="border rounded p-2 bg-light"><code>@LegacyImport.ExportSql</code></pre>
+                    <form asp-action="Import" method="post" enctype="multipart/form-data">
+                        <div class="form-row">
+                            <div class="col-md-4">
+                                <label for="csv">CSV</label>
+                                <input id="csv" type="file" name="csv" accept=".csv,text/csv" class="form-control-file" required />
+                            </div>
+                            <div class="col-md-4">
+                                <label for="baseUrl">Old store address</label>
+                                <input id="baseUrl" name="baseUrl" value="@Model.LegacyBaseUrl" class="form-control" required />
+                            </div>
+                            <div class="col-md-4 d-flex align-items-end">
+                                <div class="mr-3">
+                                    <input id="dryRun" type="checkbox" name="dryRun" value="true" checked />
+                                    <label for="dryRun">Dry run</label>
+                                </div>
+                                <button type="submit" class="btn btn-primary"><i class="fas fa-upload"></i> Import</button>
+                            </div>
+                        </div>
+                    </form>
+                    <p class="text-muted small mt-2 mb-0">
+                        Each file is downloaded from the old store, so <strong>run this while the old store is still up</strong>.
+                        A file shared by several products becomes one file linked to all of them. Products are matched by SKU.
+                        A dry run fetches nothing and changes nothing. Running it again skips files already imported and only adds missing links.
+                        Old <code>/@ProductDownloadsDefaults.LegacyFolder/...</code> links redirect to the imported file.
+                    </p>
+                </div>
+            </div>
+        }
+    </div>
+</section>

@@ -1,0 +1,48 @@
+@model ContactModel
+@{
+    const string P = CustomerProfileDefaults.LocalePrefix;
+    var selected = Model.Categories.ToHashSet();
+}
+<div class="inputs">
+    <label for="Name">@T(P + "Contacts.Name"):</label>
+    <input id="Name" name="Name" type="text" value="@Model.Name" maxlength="@CustomerProfileDefaults.ContactNameMaxLength" />
+    <nop-required />
+</div>
+<div class="inputs">
+    <label for="Email">@T(P + "Contacts.Email"):</label>
+    <input id="Email" name="Email" type="email" value="@Model.Email" maxlength="@CustomerProfileDefaults.ContactEmailMaxLength" />
+    <nop-required />
+</div>
+<div class="inputs">
+    <label for="Title">@T(P + "Contacts.Title"):</label>
+    <input id="Title" name="Title" type="text" value="@Model.Title" maxlength="@CustomerProfileDefaults.ContactTitleMaxLength" />
+</div>
+@* Themes zero the font size and stop wrapping on .inputs, so these two rows set their own *@
+<style>
+    .inputs.cp-contact-row { display: flex; flex-wrap: wrap; align-items: flex-start; white-space: normal; }
+    .cp-contact-row .cp-contact-field { flex: 1 1 200px; min-width: 0; max-width: none; margin: 0; text-align: left; font-size: 14px; }
+    .cp-contact-row .cp-contact-field > input[type="checkbox"] { margin-top: 12px; }
+    .cp-contact-row .hint { display: block; margin-top: 4px; font-size: 13px; }
+    .inputs.cp-contact-row .option-list li { margin: 0 8px 8px 0; }
+    .inputs.cp-contact-row .option-list label { min-height: 0; line-height: 1.5; }
+</style>
+<div class="inputs cp-contact-row">
+    <label>@T(P + "Contacts.Categories"):</label>
+    <ul class="option-list cp-contact-field">
+        @foreach (var category in MessageCategories.All)
+        {
+            <li>
+                <input type="checkbox" id="cat-@((int)category)" name="@(ContactModel.CategoryFieldPrefix + (int)category)" value="true" @(selected.Contains((int)category) ? "checked" : "") />
+                <label for="cat-@((int)category)">@T(P + "Category." + category)</label>
+            </li>
+        }
+    </ul>
+</div>
+<div class="inputs cp-contact-row">
+    <label for="Active">@T(P + "Contacts.Active"):</label>
+    <div class="cp-contact-field">
+        <input type="checkbox" id="Active" name="Active" value="true" @(Model.Active ? "checked" : "") />
+        <input type="hidden" name="Active" value="false" />
+        <span class="hint">@T(P + "Contacts.Active.Hint")</span>
+    </div>
+</div>

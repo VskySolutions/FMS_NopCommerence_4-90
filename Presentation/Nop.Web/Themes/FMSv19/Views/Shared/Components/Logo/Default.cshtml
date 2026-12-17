@@ -1,0 +1,18 @@
+@model LogoModel
+@{
+    //no logo uploaded in admin: nopCommerce falls back to the theme's Content/images/logo.png.
+    //In that case render the type-only wordmark so the header stays sharp on the navy bar.
+    var isThemeFallback = string.IsNullOrEmpty(Model.LogoPath)
+        || Model.LogoPath.EndsWith("/Content/images/logo.png", StringComparison.OrdinalIgnoreCase);
+}
+<a href="@Url.RouteUrl(NopRouteNames.General.HOMEPAGE)" class="fms-logo__link">
+    @if (isThemeFallback)
+    {
+        <span class="fms-wordmark" aria-label="@Model.StoreName">FMS <span class="fms-wordmark__sub">Accessories</span></span>
+    }
+    else
+    {
+        <img alt="@Model.StoreName" src="@Model.LogoPath">
+    }
+    <span class="fms-logo__slogan">Your Police Motor Specialists</span>
+</a>

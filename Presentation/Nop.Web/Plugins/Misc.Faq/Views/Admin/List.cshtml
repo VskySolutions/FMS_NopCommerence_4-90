@@ -1,0 +1,169 @@
+@model FaqListModel
+@{
+    Layout = "_AdminLayout";
+    NopHtml.SetActiveMenuItemSystemName(FaqDefaults.MenuFaq);
+    ViewBag.PageTitle = "FAQ";
+    var pageUrl = Url.RouteUrl(FaqDefaults.RoutePage);
+}
+
+<div class="content-header clearfix">
+    <h1 class="float-left">FAQ <small><a href="@pageUrl" target="_blank">@pageUrl</a></small></h1>
+    <div class="float-right">
+        <a asp-action="EditCategory" asp-route-id="0" class="btn btn-primary"><i class="fas fa-plus-square"></i> Add category</a>
+        <a asp-action="EditQuestion" asp-route-id="0" class="btn btn-primary"><i class="fas fa-plus-square"></i> Add question</a>
+    </div>
+</div>
+
+<section class="content">
+    <div class="container-fluid">
+        @if (Model.ImportSource != null)
+        {
+            <div class="card card-default">
+                <div class="card-header"><h3 class="card-title">Import from @Model.ImportSource: report</h3></div>
+                <div class="card-body">
+                    @if (Model.ImportProblems?.Any() == true)
+                    {
+                        <div class="alert alert-warning">
+                            <ul class="mb-0">
+                                @foreach (var problem in Model.ImportProblems)
+                                {
+                                    <li>@problem</li>
+                                }
+                            </ul>
+                        </div>
+                    }
+                    @if (Model.ImportPlan != null)
+                    {
+                        var imported = Model.ImportPlan.Report.Count(r => r.Imported);
+                        <p>
+                            @imported imported, @(Model.ImportPlan.Report.Count - imported) skipped.
+                            NopStation shows a higher display order first, so the order was turned round: what customers saw first is now 1.
+                        </p>
+                        @if (Model.ImportSource == "Excel")
+                        {
+                            <p class="text-warning">
+                                The spreadsheet's answers and descriptions are plain text. They were turned into paragraphs, bulleted lists and links,
+                                but bold text and links on words (like "email us") are gone: check each answer and fix it in the editor.
+                                When the NopStation tables are in the database, the database import keeps the original formatting.
+                                The spreadsheet has no category order, so categories are in Category ID order.
+                            </p>
+                        }
+                        <table class="table table-sm table-bordered mb-0">
+                            <thead><tr><th>Kind</th><th>Name</th><th>Result</th><th>Note</th></tr></thead>
+                            <tbody>
+                                @foreach (var line in Model.ImportPlan.Report)
+                                {
+                                    <tr>
+                                        <td>@line.Kind</td>
+                                        <td>@line.Name</td>
+                                        <td>@(line.Imported ? "Imported" : "Skipped")</td>
+                                        <td>@line.Note</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+            </div>
+        }
+
+        <div class="card card-default">
+            <div class="card-header"><h3 class="card-title">Categories</h3></div>
+            <div class="card-body">
+                <p class="text-muted">Shown on the page lowest display order first. Unpublished categories, and categories with no published questions, are hidden.</p>
+                @if (!Model.Categories.Any())
+                {
+                    <p class="text-muted mb-0">No categories yet.</p>
+                }
+                else
+                {
+                    <table class="table table-sm table-bordered table-hover table-striped mb-0">
+                        <thead><tr><th>Name</th><th class="text-center">Display order</th><th class="text-center">Published</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var category in Model.Categories)
+                            {
+                                <tr>
+                                    <td><a asp-action="EditCategory" asp-route-id="@category.Id">@category.Name</a></td>
+                                    <td class="text-center">@category.DisplayOrder</td>
+                                    <td class="text-center">@if (category.Published) { <i class="fas fa-check true-icon"></i> } else { <i class="fas fa-times false-icon"></i> }</td>
+                                    <td class="text-right">
+                                        <form asp-action="DeleteCategory" asp-route-id="@category.Id" method="post" class="d-inline"
+                                              onsubmit="return window.confirm('Delete this category? Its questions are kept.');">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="far fa-trash-alt"></i> Delete</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+
+        <div class="card card-default">
+            <div class="card-header"><h3 class="card-title">Questions</h3></div>
+            <div class="card-body">
+                <p class="text-muted">Shown in each of their categories, lowest display order first.</p>
+                @if (!Model.Questions.Any())
+                {
+                    <p class="text-muted mb-0">No questions yet.</p>
+                }
+                else
+                {
+                    <table class="table table-sm table-bordered table-hover table-striped mb-0">
+                        <thead><tr><th>Question</th><th>Categories</th><th class="text-center">Display order</th><th class="text-center">Published</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var (question, categories) in Model.Questions)
+                            {
+                                <tr>
+                                    <td><a asp-action="EditQuestion" asp-route-id="@question.Id">@question.Question</a></td>
+                                    <td>@(categories.Length > 0 ? categories : "(none, so not shown)")</td>
+                                    <td class="text-center">@question.DisplayOrder</td>
+                                    <td class="text-center">@if (question.Published) { <i class="fas fa-check true-icon"></i> } else { <i class="fas fa-times false-icon"></i> }</td>
+                                    <td class="text-right">
+                                        <form asp-action="DeleteQuestion" asp-route-id="@question.Id" method="post" class="d-inline"
+                                              onsubmit="return window.confirm('Delete this question? This can\'t be undone.');">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="far fa-trash-alt"></i> Delete</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+
+        <div class="card card-default">
+            <div class="card-header"><h3 class="card-title">Import from NopStation FAQ</h3></div>
+            <div class="card-body">
+                <p>
+                    Copies NopStation's categories, questions and their links, leaving out deleted ones and keeping published state and order.
+                    Safe to run again: anything already imported (by either import) is skipped, even if it was edited here since. Questions, categories and category links you deleted or unticked come back.
+                    Something deleted here is imported again on the next run.
+                </p>
+                @if (Model.CanImport)
+                {
+                    <form asp-action="ImportDatabase" method="post" class="mb-3">
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-database"></i> Import from NopStation FAQ</button>
+                        <small class="form-text text-muted">Reads the NS_FAQ_* tables in this database (never changes them). Keeps the answers' formatting. Use this when you can.</small>
+                    </form>
+                }
+                else
+                {
+                    <p class="text-muted">No NopStation FAQ tables were found in this database, so the database import isn't available.</p>
+                }
+                <form asp-action="ImportExcel" method="post" enctype="multipart/form-data">
+                    <div class="form-inline">
+                        <input type="file" name="file" accept=".xlsx" class="form-control-file mr-2" />
+                        <button type="submit" class="btn btn-default"><i class="fas fa-file-excel"></i> Import from Excel</button>
+                    </div>
+                    <small class="form-text text-muted">
+                        The "FMS FAQs.xlsx" export: a FAQs sheet (Category, Order, Question, Answer, Item ID, Published) and a Categories sheet
+                        (Category ID, Category, Description, Published). Its answers are plain text, so formatting has to be checked afterwards.
+                    </small>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>

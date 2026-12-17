@@ -1,0 +1,14 @@
+{
+  "Group": "Misc",
+  "FriendlyName": "Store MCP",
+  "SystemName": "Misc.StoreMcp",
+  "Version": "2.13",
+  "SupportedVersions": [ "4.90" ],
+  "Author": "Custom",
+  "DisplayOrder": 1,
+  "FileName": "Nop.Plugin.Misc.StoreMcp.dll",
+  "Description": "An MCP server inside the store, so Claude can look up products, stock, orders, customers and sales. Read-only, except product names, descriptions and SEO fields, which can be edited and undone, with images uploaded for descriptions and product pictures",
+  "LimitedToStores": [],
+  "LimitedToCustomerRoles": [],
+  "DependsOnSystemNames": []
+}

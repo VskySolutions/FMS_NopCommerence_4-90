@@ -1,0 +1,14 @@
+{
+  "Group": "Misc",
+  "FriendlyName": "Product downloads",
+  "SystemName": "Misc.ProductDownloads",
+  "Version": "2.02",
+  "SupportedVersions": [ "4.90" ],
+  "Author": "Custom",
+  "DisplayOrder": 1,
+  "FileName": "Nop.Plugin.Misc.ProductDownloads.dll",
+  "Description": "Files (instructions, manuals, configs) on product pages: any number per product, one file shared by many products, original filename case kept, open to all, import from the old 4.50 store, and an Instructions library page with every document by section",
+  "LimitedToStores": [],
+  "LimitedToCustomerRoles": [],
+  "DependsOnSystemNames": []
+}

@@ -1,0 +1,7 @@
+@model int
+@* Inside nop's order form, so it posts with that form's antiforgery token *@
+<button type="submit" formaction="@Url.Action("Sync", "TaxJar", new { area = AreaNames.ADMIN, id = Model })" formmethod="post" formnovalidate
+        class="btn bg-olive" title="@T("Plugins.Tax.TaxJar.Sync.Hint")">
+    <i class="fas fa-rotate"></i>
+    @T("Plugins.Tax.TaxJar.Sync")
+</button>

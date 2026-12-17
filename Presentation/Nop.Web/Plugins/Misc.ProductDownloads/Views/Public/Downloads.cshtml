@@ -1,0 +1,64 @@
+@model PublicDownloadsModel
+@* Styled to sit with the FMS theme's own sections (Overpass titles, Public Sans text, navy actions), using its tokens with
+   plain fallbacks so it reads on any theme. The theme sets a { color: inherit }, so every colour here is explicit. *@
+<style>
+    /* One document column: the title rule and the rows share a width, and each action sits near its file */
+    .pd { max-width: 52rem; margin: 32px 0; text-align: left; } /* left: the theme centres text on phones */
+    /* Same as the theme's other section titles ("Customers who bought this item also bought") */
+    .pd-title { margin: 0 0 4px; padding-bottom: 8px; border-bottom: 2px solid #0b1f3a; font: 600 1.625rem/2rem Overpass, "Helvetica Neue", Arial, sans-serif; letter-spacing: .01em; color: var(--ink, #0f1724); scroll-margin-top: 96px; }
+    .pd-list { list-style: none; margin: 0; padding: 0; }
+    .pd-item { border-bottom: 1px solid var(--line, #d4dae3); }
+    .pd-row { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; padding: 12px 8px; color: var(--ink, #0f1724); text-decoration: none; }
+    .pd-row:hover { background: #f3f6fa; }
+    .pd-row:focus-visible { outline: 2px solid var(--link, #1b5cb8); outline-offset: 2px; }
+    /* A label, not a control: tinted, no outline, so the verb on the right is the only thing that reads as an action */
+    .pd-ext { justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 6px; border-radius: 3px; background: #eef1f5; color: #3c4757; font: 600 .8125rem/1.3 Overpass, "Helvetica Neue", Arial, sans-serif; }
+    .pd-name { min-width: 0; }
+    .pd-name strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
+    .pd-desc { display: block; margin-top: 2px; font-size: .875rem; color: var(--ink, #0f1724); overflow-wrap: anywhere; }
+    .pd-file { display: block; margin-top: 2px; font-size: .875rem; color: var(--ink-muted, #525d6e); overflow-wrap: anywhere; }
+    .pd-act { display: flex; align-items: baseline; gap: 12px; white-space: nowrap; font-size: .875rem; }
+    .pd-size { color: var(--ink-muted, #525d6e); }
+    .pd-verb { font-weight: 600; color: #163a6b; }
+    .pd-row:hover .pd-verb { text-decoration: underline; text-underline-offset: 3px; }
+    .pd-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    @@media (max-width: 600px) {
+        .pd-row { grid-template-columns: 4.5rem minmax(0, 1fr); column-gap: 12px; padding: 12px 4px; }
+        .pd-act { grid-column: 2; }
+    }
+</style>
+<section class="pd product-downloads" aria-labelledby="pd-title">
+    <h2 id="pd-title" class="pd-title">@Model.Heading</h2>
+    <ul class="pd-list">
+        @foreach (var file in Model.Files)
+        {
+            var ext = string.IsNullOrEmpty(file.Extension) ? "File" : file.Extension;
+            @* Read aloud as: title, type, size, action; the visual tag is hidden from screen readers *@
+            <li class="pd-item">
+                <a class="pd-row" href="@file.Url" target="@(file.Opens ? "_blank" : null)" rel="@(file.Opens ? "noopener" : null)">
+                    <span class="pd-ext" aria-hidden="true" title="@ext">@ext</span>
+                    <span class="pd-name">
+                        <strong>@file.Title</strong>
+                        @if (file.Description != null)
+                        {
+                            <span class="pd-desc">@file.Description</span>
+                        }
+                        @if (file.FileName != null)
+                        {
+                            <span class="pd-file">@file.FileName</span>
+                        }
+                        <span class="pd-sr">, @ext.TrimStart('.') file,</span>
+                    </span>
+                    <span class="pd-act">
+                        <span class="pd-size">@file.Size</span>
+                        <span class="pd-verb">@(file.Opens ? "Open" : "Download")</span>
+                        @if (file.Opens)
+                        {
+                            <span class="pd-sr">(opens in a new tab)</span>
+                        }
+                    </span>
+                </a>
+            </li>
+        }
+    </ul>
+</section>

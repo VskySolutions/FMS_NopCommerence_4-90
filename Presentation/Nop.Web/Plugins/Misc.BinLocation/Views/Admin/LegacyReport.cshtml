@@ -1,0 +1,72 @@
+@model LegacyReportModel
+@using Nop.Plugin.Misc.BinLocation.Logic
+@{
+    Layout = "_AdminLayout";
+    NopHtml.SetActiveMenuItemSystemName(BinLocationDefaults.MenuSettings);
+    ViewBag.PageTitle = "Bin locations";
+    var skipped = Model.Plan.Issues.Where(i => !i.Imported).ToList();
+    var notes = Model.Plan.Issues.Where(i => i.Imported).ToList();
+}
+
+<div class="content-header clearfix">
+    <h1 class="float-left">Bin locations <small>legacy import</small></h1>
+    <div class="float-right">
+        <a class="btn btn-success" download="bin-import-report.csv"
+           href="data:text/csv;charset=utf-8,@Uri.EscapeDataString(Model.ReportCsv)"><i class="fas fa-download"></i> Download report</a>
+    </div>
+</div>
+
+<section class="content">
+    <div class="container-fluid">
+        <partial name="~/Plugins/Misc.BinLocation/Views/Admin/_Nav.cshtml" model="@("Configure")" />
+
+        <div class="card card-default">
+            <div class="card-body">
+                <p class="mb-0">
+                    <strong>@Model.Plan.Imports.Count</strong> SKUs imported.
+                    <strong>@skipped.Count</strong> skipped, listed below; set those in the <a asp-action="Manager">bin manager</a>.
+                </p>
+            </div>
+        </div>
+
+        @foreach (var (title, issues, css) in new[] { ("Skipped", skipped, "table-danger"), ("Imported, worth a look", notes, "") })
+        {
+            if (!issues.Any())
+            {
+                continue;
+            }
+            <div class="card card-default">
+                <div class="card-header"><h3 class="card-title">@title (@issues.Count)</h3></div>
+                <div class="card-body">
+                    <table class="table table-sm table-bordered">
+                        <thead><tr><th>Issue</th><th>SKU</th><th>Detail</th></tr></thead>
+                        <tbody>
+                            @foreach (var issue in issues.OrderBy(i => i.Kind).ThenBy(i => i.Sku))
+                            {
+                                <tr class="@css">
+                                    <td>@Describe(issue.Kind)</td>
+                                    <td>@(issue.Sku.Length == 0 ? "(no SKU)" : issue.Sku)</td>
+                                    <td>@issue.Detail</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    </div>
+</section>
+
+@functions {
+    private static string Describe(LegacyIssueKind kind) => kind switch
+    {
+        LegacyIssueKind.Conflict => "Different bins for one SKU",
+        LegacyIssueKind.NoSku => "Bin on a row with no SKU",
+        LegacyIssueKind.TooLong => "Bin too long",
+        LegacyIssueKind.AlreadySet => "Already has a bin here (kept)",
+        LegacyIssueKind.Split => "Split into bin + overflow",
+        LegacyIssueKind.DuplicateSku => "SKU on several rows, same bin",
+        LegacyIssueKind.NotInCatalog => "No product or combination here has this SKU",
+        _ => kind.ToString()
+    };
+}

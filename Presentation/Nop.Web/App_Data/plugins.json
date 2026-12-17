@@ -1,0 +1,170 @@
+﻿{
+  "InstalledPluginNames": [
+    "Obsolete field, using only for compatibility"
+  ],
+  "InstalledPlugins": [
+    {
+      "SystemName": "Payments.PayPalCommerce",
+      "Version": "4.90.20"
+    },
+    {
+      "SystemName": "DiscountRequirement.MustBeAssignedToCustomerRole",
+      "Version": "4.90.2"
+    },
+    {
+      "SystemName": "CurrencyExchange.ECB",
+      "Version": "4.90.1"
+    },
+    {
+      "SystemName": "Misc.WebApi.Frontend",
+      "Version": "4.90.1"
+    },
+    {
+      "SystemName": "MultiFactorAuth.GoogleAuthenticator",
+      "Version": "4.90.3"
+    },
+    {
+      "SystemName": "Payments.CheckMoneyOrder",
+      "Version": "4.90.1"
+    },
+    {
+      "SystemName": "Payments.Manual",
+      "Version": "4.90.1"
+    },
+    {
+      "SystemName": "Pickup.PickupInStore",
+      "Version": "4.90.2"
+    },
+    {
+      "SystemName": "Shipping.FixedByWeightByTotal",
+      "Version": "4.90.5"
+    },
+    {
+      "SystemName": "Shipping.ShipStation",
+      "Version": "1.24"
+    },
+    {
+      "SystemName": "Shipping.UPS",
+      "Version": "4.90.3"
+    },
+    {
+      "SystemName": "Tax.FixedOrByCountryStateZip",
+      "Version": "4.90.4"
+    },
+    {
+      "SystemName": "Widgets.AccessiBe",
+      "Version": "1.21"
+    },
+    {
+      "SystemName": "Widgets.GoogleAnalytics",
+      "Version": "4.90.2"
+    },
+    {
+      "SystemName": "Widgets.NivoSlider",
+      "Version": "1.50"
+    },
+    {
+      "SystemName": "Widgets.What3words",
+      "Version": "1.03"
+    },
+    {
+      "SystemName": "ExternalAuth.Facebook",
+      "Version": "4.90.3"
+    },
+    {
+      "SystemName": "Payments.AuthorizeNet",
+      "Version": "2.37"
+    },
+    {
+      "SystemName": "DiscountRequirement.HasOneProduct",
+      "Version": "Version: 1.78"
+    },
+    {
+      "SystemName": "Shipping.AustraliaPost",
+      "Version": "Version: 1.20"
+    },
+    {
+      "SystemName": "Shipping.CanadaPost",
+      "Version": "Version: 2.02"
+    },
+    {
+      "SystemName": "PromotionFeed.Froogle",
+      "Version": "Version: 1.78"
+    },
+    {
+      "SystemName": "Shipping.FedEx",
+      "Version": "4.90.8"
+    },
+    {
+      "SystemName": "Shipping.USPS",
+      "Version": "1.51"
+    },
+    {
+      "SystemName": "FoxNetSoft.SquareWebPayments",
+      "Version": "2.04"
+    },
+    {
+      "SystemName": "Misc.EstimateBuilder",
+      "Version": "1.3.5"
+    },
+    {
+      "SystemName": "Misc.Faq",
+      "Version": "2.00"
+    },
+    {
+      "SystemName": "Misc.ProductDownloads",
+      "Version": "2.02"
+    },
+    {
+      "SystemName": "Widgets.Swiper",
+      "Version": "4.90.4"
+    },
+    {
+      "SystemName": "Misc.Marquee",
+      "Version": "2.00"
+    },
+    {
+      "SystemName": "Misc.BetterSearch",
+      "Version": "2.02"
+    },
+    {
+      "SystemName": "Misc.BinLocation",
+      "Version": "2.03"
+    },
+    {
+      "SystemName": "Misc.CustomerProfile",
+      "Version": "1.0.20"
+    },
+    {
+      "SystemName": "Misc.GuidedBuilder",
+      "Version": "2.10"
+    },
+    {
+      "SystemName": "Tax.TaxJar",
+      "Version": "2.14"
+    },
+    {
+      "SystemName": "Misc.VehicleFitment",
+      "Version": "2.05"
+    },
+    {
+      "SystemName": "Misc.InvoiceTemplates",
+      "Version": "2.02"
+    },
+    {
+      "SystemName": "Misc.SmallOrderShipping",
+      "Version": "2.04"
+    },
+    {
+      "SystemName": "Misc.StoreMcp",
+      "Version": "2.13"
+    },
+    {
+      "SystemName": "Misc.XpsShip",
+      "Version": "2.06"
+    }
+  ],
+  "PluginNamesToUninstall": [],
+  "PluginNamesToDelete": [],
+  "PluginNamesToInstall": []
+}

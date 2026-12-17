@@ -1,0 +1,14 @@
+{
+  "Group": "Misc",
+  "FriendlyName": "Guided builders",
+  "SystemName": "Misc.GuidedBuilder",
+  "Version": "2.10",
+  "SupportedVersions": [ "4.90" ],
+  "Author": "Custom",
+  "DisplayOrder": 1,
+  "FileName": "Nop.Plugin.Misc.GuidedBuilder.dll",
+  "Description": "\"Answer a few questions, get the exact parts\" pages at /builder/{key}. Each builder is a JSON definition of questions and results keyed by SKU; the result lists live prices and stock and adds everything to the cart or a new estimate (Estimate Builder) in one click",
+  "LimitedToStores": [],
+  "LimitedToCustomerRoles": [],
+  "DependsOnSystemNames": []
+}

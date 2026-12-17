@@ -1,0 +1,169 @@
+@model PublicLibraryModel
+@{
+    Layout = "_ColumnsOne";
+    NopHtml.AddTitleParts(Model.Title);
+    NopHtml.AddMetaDescriptionParts(Model.MetaDescription);
+    NopHtml.AppendPageCssClassParts("html-instructions-library-page");
+    var total = Model.Sections.Sum(s => s.Entries.Count);
+    const int shownProducts = 3;
+}
+@* FMS theme tokens with plain fallbacks, as on the product page's list. The theme sets a { color: inherit }, so link colours are explicit. *@
+<style>
+    .pdl { max-width: 52rem; text-align: left; }
+    .pdl-search { margin: 0 0 24px; }
+    .pdl-search label { display: block; margin-bottom: 4px; font-weight: 600; color: var(--ink, #0f1724); }
+    .pdl-search input { width: 100%; max-width: 28rem; height: 44px; padding: 0 12px; border: 1px solid var(--line-strong, #9aa5b5); border-radius: var(--radius-sm, 4px); font-size: 1rem; color: var(--ink, #0f1724); background: var(--surface, #fff); }
+    .pdl-search input:focus-visible { outline: 2px solid var(--link, #1b5cb8); outline-offset: 2px; }
+    .pdl-status { margin: 8px 0 0; font-size: .875rem; color: var(--ink-muted, #525d6e); }
+    .pdl-toc ul { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0 0 24px; padding: 0; }
+    .pdl-toc a { display: inline-block; box-sizing: border-box; min-height: 36px; max-width: 100%; padding: 8px 12px; line-height: 18px; border: 1px solid var(--line, #d4dae3); border-radius: var(--radius-sm, 2px); background: var(--navy-50, #e8eef7); color: var(--navy-900, #0b1f3a); font-size: .875rem; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+    .pdl-toc a:hover, .pdl-toc a:focus-visible { background: var(--navy-900, #0b1f3a); color: var(--on-navy, #fff); }
+    .pdl-toc a:focus-visible { outline: 2px solid var(--link, #1b5cb8); outline-offset: 2px; }
+    .pdl-toc a[aria-disabled="true"] { opacity: .5; pointer-events: none; }
+    .pdl-count { font-weight: 400; }
+    .pdl-section { margin: 0 0 32px; }
+    .pdl-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 0 0 4px; padding-bottom: 8px; border-bottom: 2px solid var(--navy-900, #0b1f3a); }
+    .pdl-section h2 { margin: 0; scroll-margin-top: 16px; font: 600 1.375rem/1.75rem var(--font-display, Overpass, "Helvetica Neue", Arial, sans-serif); color: var(--ink, #0f1724); text-align: left; }
+    .pdl-top { flex: none; font-size: .875rem; color: var(--link, #1b5cb8); text-decoration: underline; text-underline-offset: 2px; }
+    .pdl-top:hover { color: var(--navy-700, #163a6b); }
+    .pdl-top:focus-visible { outline: 2px solid var(--link, #1b5cb8); outline-offset: 2px; }
+    @@media (prefers-reduced-motion: no-preference) { html.html-instructions-library-page { scroll-behavior: smooth; } }
+    .pdl-list { list-style: none; margin: 0; padding: 0; }
+    .pdl-item { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: 4px 16px; padding: 12px 8px; border-bottom: 1px solid var(--line, #d4dae3); }
+    .pdl-ext { align-self: start; justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 6px; border-radius: 3px; background: var(--surface-alt, #eef1f5); color: #3c4757; font: 600 .8125rem/1.3 var(--font-display, Overpass, "Helvetica Neue", Arial, sans-serif); }
+    .pdl-thumb { display: block; box-sizing: border-box; width: 64px; height: 64px; object-fit: contain; border: 1px solid var(--line, #d4dae3); border-radius: var(--radius-sm, 2px); background: var(--surface-alt, #f3f5f8); }
+    .pdl-main { min-width: 0; }
+    .pdl-title { font-weight: 600; color: var(--link, #1b5cb8); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+    .pdl-title:hover { color: var(--navy-700, #163a6b); }
+    .pdl-title:focus-visible { outline: 2px solid var(--link, #1b5cb8); outline-offset: 2px; }
+    .pdl-size { margin-left: 8px; font-size: .875rem; color: var(--ink-muted, #525d6e); white-space: nowrap; }
+    .pdl-desc { margin: 2px 0 0; font-size: .875rem; color: var(--ink, #0f1724); }
+    .pdl-products { margin: 4px 0 0; font-size: .875rem; color: var(--ink-muted, #525d6e); }
+    .pdl-products a { color: var(--link, #1b5cb8); text-decoration: underline; text-underline-offset: 2px; }
+    .pdl [hidden] { display: none; } /* the rows' display: grid would otherwise beat the hidden attribute */
+    .pdl-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    @@media (max-width: 600px) {
+        .pdl-item { grid-template-columns: 48px minmax(0, 1fr); gap: 4px 12px; padding: 12px 4px; }
+        .pdl-thumb { width: 48px; height: 48px; }
+    }
+</style>
+<div class="page pdl-page">
+    <div class="page-title" id="pdl-top">
+        <h1>@Model.Title</h1>
+    </div>
+    <div class="page-body pdl">
+        @if (total == 0)
+        {
+            <p>No documents yet.</p>
+        }
+        else
+        {
+            @if (Model.Sections.Count >= 2)
+            {
+                <nav class="pdl-toc" aria-label="Document sections">
+                    <ul>
+                        @foreach (var group in Model.Sections)
+                        {
+                            <li><a href="#@group.Anchor">@group.Name <span class="pdl-count">(@group.Entries.Count)</span></a></li>
+                        }
+                    </ul>
+                </nav>
+            }
+            @* Shown by the script below; without it the full list is still there *@
+            <div class="pdl-search" id="pdl-search" hidden>
+                <label for="pdl-q">Search documents</label>
+                <input type="search" id="pdl-q" autocomplete="off" aria-describedby="pdl-status" placeholder="Title, part name or part number" />
+                <p class="pdl-status" id="pdl-status" role="status" aria-live="polite">@total document@(total == 1 ? "" : "s")</p>
+            </div>
+            @foreach (var group in Model.Sections)
+            {
+                <section class="pdl-section" aria-labelledby="@group.Anchor">
+                    <div class="pdl-head">
+                        <h2 id="@group.Anchor">@group.Name</h2>
+                        @* Not on the first section: it sits right under the section links *@
+                        @if (group != Model.Sections[0])
+                        {
+                            <a class="pdl-top" href="#pdl-top">Back to top</a>
+                        }
+                    </div>
+                    <ul class="pdl-list">
+                        @foreach (var entry in group.Entries)
+                        {
+                            var file = entry.File;
+                            var ext = FileRules.Extension(file.FileName) is { Length: > 0 } e ? e : "File";
+                            var opens = FileRules.ShowInline(file.ContentType);
+                            var search = string.Join(" ", new[] { file.Title, file.FileName }
+                                .Concat(entry.Products.SelectMany(p => new[] { p.Name, p.Sku ?? "" }))).ToLowerInvariant();
+                            <li class="pdl-item" data-search="@search">
+                                @if (entry.PictureUrl != null)
+                                {
+                                    <img class="pdl-thumb" src="@entry.PictureUrl" alt="" loading="lazy" decoding="async" width="64" height="64" />
+                                }
+                                else
+                                {
+                                    <span class="pdl-ext" aria-hidden="true" title="@ext">@ext</span>
+                                }
+                                <div class="pdl-main">
+                                    <a class="pdl-title" href="@Url.RouteUrl(ProductDownloadsDefaults.RouteFile, new { id = file.Id })"
+                                       target="@(opens ? "_blank" : null)" rel="@(opens ? "noopener" : null)">@file.Title<span class="pdl-sr">, @ext.TrimStart('.') file@(opens ? ", opens in a new tab" : "")</span></a>
+                                    <span class="pdl-size">@FileRules.FormatSize(file.SizeBytes)</span>
+                                    @if (file.Description != null)
+                                    {
+                                        <p class="pdl-desc">@file.Description</p>
+                                    }
+                                    @if (entry.Products.Count > 0)
+                                    {
+                                        <p class="pdl-products">
+                                            For
+                                            @for (var i = 0; i < Math.Min(shownProducts, entry.Products.Count); i++)
+                                            {
+                                                <a href="@entry.Products[i].Url">@entry.Products[i].Name</a>@(i < Math.Min(shownProducts, entry.Products.Count) - 1 ? ", " : "")
+                                            }
+                                            @if (entry.Products.Count > shownProducts)
+                                            {
+                                                <span>+@(entry.Products.Count - shownProducts) more</span>
+                                            }
+                                        </p>
+                                    }
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+            <p id="pdl-none" hidden>No documents match. Try a part number or fewer words.</p>
+            <script>
+                (function () {
+                    var box = document.getElementById('pdl-search'), input = document.getElementById('pdl-q'),
+                        status = document.getElementById('pdl-status'), none = document.getElementById('pdl-none'),
+                        items = document.querySelectorAll('.pdl-item'), sections = document.querySelectorAll('.pdl-section'),
+                        chips = document.querySelectorAll('.pdl-toc a'),
+                        total = items.length, timer;
+                    box.hidden = false;
+                    function filter() {
+                        var words = input.value.toLowerCase().split(/\s+/).filter(Boolean), shown = 0;
+                        items.forEach(function (item) {
+                            var text = item.getAttribute('data-search'),
+                                match = words.every(function (w) { return text.indexOf(w) >= 0; });
+                            item.hidden = !match;
+                            if (match) shown++;
+                        });
+                        sections.forEach(function (s) { s.hidden = !s.querySelector('.pdl-item:not([hidden])'); });
+                        // Each section link shows its section's matches; one with none can't be followed or tabbed to
+                        // The links are in section order
+                        chips.forEach(function (chip, i) {
+                            var count = sections[i].querySelectorAll('.pdl-item:not([hidden])').length;
+                            chip.querySelector('.pdl-count').textContent = '(' + count + ')';
+                            if (count) { chip.removeAttribute('aria-disabled'); chip.removeAttribute('tabindex'); }
+                            else { chip.setAttribute('aria-disabled', 'true'); chip.setAttribute('tabindex', '-1'); }
+                        });
+                        none.hidden = shown > 0;
+                        status.textContent = (words.length ? shown + ' of ' : '') + total + (total === 1 ? ' document' : ' documents');
+                    }
+                    // A pause before filtering, so a screen reader announces the count once, not on every key
+                    input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(filter, 250); });
+                })();
+            </script>
+        }
+    </div>
+</div>

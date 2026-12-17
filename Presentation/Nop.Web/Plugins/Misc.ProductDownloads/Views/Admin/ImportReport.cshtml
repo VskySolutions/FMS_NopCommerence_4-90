@@ -1,0 +1,47 @@
+@model ImportReport
+@{
+    Layout = "_AdminLayout";
+    NopHtml.SetActiveMenuItemSystemName(ProductDownloadsDefaults.MenuSettings);
+    ViewBag.PageTitle = "Product downloads import";
+}
+
+<div class="content-header clearfix">
+    <h1 class="float-left">Import @(Model.DryRun ? "dry run" : "results") <small><a asp-action="Configure"><i class="fas fa-arrow-circle-left"></i> back</a></small></h1>
+</div>
+
+<section class="content">
+    <div class="container-fluid">
+        <div class="card card-default">
+            <div class="card-body">
+                <p>
+                    @Model.Lines.Count file(s) in the CSV, @Model.Lines.Count(l => l.Failed) with a problem.
+                    @if (Model.DryRun)
+                    {
+                        <strong>Nothing was fetched or changed.</strong>
+                    }
+                </p>
+                @foreach (var problem in Model.Problems)
+                {
+                    <p class="text-danger mb-1">@problem</p>
+                }
+                @if (Model.UnknownSkus.Count > 0)
+                {
+                    <p class="text-warning">No product here has these SKUs, so they get no link: @string.Join(", ", Model.UnknownSkus)</p>
+                }
+                <table class="table table-sm table-bordered mb-0">
+                    <thead><tr><th>File</th><th>SKUs</th><th>Result</th></tr></thead>
+                    <tbody>
+                        @foreach (var line in Model.Lines)
+                        {
+                            <tr class="@(line.Failed ? "table-danger" : "")">
+                                <td>@line.FileName<br /><small class="text-muted">@line.Source</small></td>
+                                <td>@string.Join(", ", line.Skus)</td>
+                                <td>@line.Result</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>

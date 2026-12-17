@@ -1,0 +1,77 @@
+@model BinFieldsModel
+@{
+    var binField = Model.IsCombination ? BinLocationDefaults.FieldCombinationBin : BinLocationDefaults.FieldProductBin;
+    var overflowField = Model.IsCombination ? BinLocationDefaults.FieldCombinationOverflow : BinLocationDefaults.FieldProductOverflow;
+    var originalSkuField = Model.IsCombination ? BinLocationDefaults.FieldCombinationOriginalSku : BinLocationDefaults.FieldProductOriginalSku;
+    var originalBinField = Model.IsCombination ? BinLocationDefaults.FieldCombinationOriginalBin : BinLocationDefaults.FieldProductOriginalBin;
+    var originalOverflowField = Model.IsCombination ? BinLocationDefaults.FieldCombinationOriginalOverflow : BinLocationDefaults.FieldProductOriginalOverflow;
+    var idPrefix = Model.IsCombination ? "bin-combination" : "bin-product";
+    var editable = Model.CanEdit && !Model.NeedsSku;
+}
+
+@*
+    Sits inside the core product form or combination popup form and posts with its Save button.
+    BinFieldsSavedConsumer stores it under the SKU as saved; the original SKU lets a SKU change take the bin along,
+    and the original bin means only an edited field is saved (a stale page or a SKU fix never overwrites a bin).
+*@
+<div class="@(Model.IsCombination ? "" : "card-body")">
+    <input type="hidden" name="@originalSkuField" value="@Model.Sku" />
+    <input type="hidden" name="@originalBinField" value="@Model.OriginalBin" />
+    <input type="hidden" name="@originalOverflowField" value="@Model.OriginalOverflowBin" />
+    <div class="form-group row">
+        <div class="col-md-3">
+            <div class="label-wrapper"><label class="col-form-label" for="@(idPrefix)-bin">Bin location</label></div>
+        </div>
+        <div class="col-md-9">
+            <input id="@(idPrefix)-bin" class="form-control" name="@binField" value="@Model.Bin"
+                   maxlength="@BinLocationDefaults.BinMaxLength" @(editable ? "" : "readonly") />
+        </div>
+    </div>
+    <div class="form-group row">
+        <div class="col-md-3">
+            <div class="label-wrapper"><label class="col-form-label" for="@(idPrefix)-overflow">Overflow bin</label></div>
+        </div>
+        <div class="col-md-9">
+            <input id="@(idPrefix)-overflow" class="form-control" name="@overflowField" value="@Model.OverflowBin"
+                   maxlength="@BinLocationDefaults.BinMaxLength" @(editable ? "" : "readonly") />
+            @if (Model.NeedsSku)
+            {
+                <small class="form-text text-warning">
+                    Give this @(Model.IsCombination ? "combination" : "product") a SKU and save to set its bin. Bins are stored by SKU@(Model.IsCombination ? "; until then, orders use the product's bin" : "").
+                </small>
+            }
+            else
+            {
+                <small class="form-text text-muted">
+                    Bins are stored by SKU@(Model.IsCombination ? " (this combination's own SKU)" : "").
+                    Without a SKU the bin isn't saved@(Model.IsCombination ? ", and orders use the product's bin" : "").
+                </small>
+            }
+        </div>
+    </div>
+
+    @if (Model.Combinations.Any())
+    {
+        <div class="form-group row">
+            <div class="col-md-3">
+                <div class="label-wrapper"><label class="col-form-label">Combination bins</label></div>
+            </div>
+            <div class="col-md-9">
+                <table class="table table-sm table-bordered mb-1">
+                    <thead><tr><th>SKU</th><th>Bin</th><th>Overflow</th></tr></thead>
+                    <tbody>
+                        @foreach (var row in Model.Combinations)
+                        {
+                            <tr>
+                                <td>@(row.Sku ?? "(no SKU)")</td>
+                                <td>@(row.Bin ?? "")</td>
+                                <td>@(row.OverflowBin ?? "")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <small class="form-text text-muted">Edit these in each combination, or in FMS Plugins → Bin locations. A combination with no bin uses this product's.</small>
+            </div>
+        </div>
+    }
+</div>

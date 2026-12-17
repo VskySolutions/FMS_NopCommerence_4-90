@@ -1,0 +1,16 @@
+﻿{
+  "Group": "Payment methods",
+  "FriendlyName": "Square Web Payments",
+  "SupportedVersions": [
+    "4.90"
+  ],
+  "Author": "FoxNetSoft",
+  "DisplayOrder": 1,
+  "FileName": "FoxNetSoft.Plugin.Payments.SquareWebPayments.dll",
+  "Description": "Square Web Payments SDK",
+  "LimitedToStores": [],
+  "LimitedToCustomerRoles": [],
+  "DependsOnSystemNames": [],
+  "SystemName": "FoxNetSoft.SquareWebPayments",
+  "Version": "2.04"
+}

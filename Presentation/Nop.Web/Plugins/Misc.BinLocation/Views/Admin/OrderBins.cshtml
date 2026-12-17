@@ -1,0 +1,24 @@
+@model OrderBinsModel
+@using Nop.Plugin.Misc.BinLocation.Logic
+
+<div class="card-body">
+    <h5><i class="fas fa-map-marker-alt"></i> Bin locations</h5>
+    <table class="table table-sm table-bordered mb-0">
+        <thead><tr><th>Product</th><th>SKU</th><th>Bin</th></tr></thead>
+        <tbody>
+            @foreach (var line in Model.Lines)
+            {
+                foreach (var bin in line.Bins)
+                {
+                    <tr>
+                        <td>@(bin.IsAssociatedPart ? "↳ " + bin.Name : line.ProductName)</td>
+                        <td>@bin.Sku</td>
+                        <td class="@(bin.Bin == null ? "text-muted" : "")">
+                            @BinResolver.Format(bin, Model.Settings)
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>

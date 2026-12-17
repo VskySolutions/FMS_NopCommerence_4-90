@@ -1,0 +1,88 @@
+@model FilterLevelValueSearchModel
+
+@* Shop by motorcycle. Same fields, ids and AJAX contract as the stock component
+   (public.filterlevelselect.js), laid out as one horizontal fitment bar. *@
+<form asp-route="@NopRouteNames.Standard.PRODUCT_SEARCH_BY_FILTER_LEVEL_VALUES" method="get" class="fms-fitment" id="fms-fitment-form">
+    <div class="fms-fitment__head">
+        <h2 class="fms-fitment__title">Shop by motorcycle</h2>
+        <p class="fms-fitment__sub">Pick the bike. We'll show only the parts that fit it.</p>
+    </div>
+    <div class="fms-fitment__fields">
+        @if (!Model.HideSearchFilterValue1)
+        {
+            <div class="fms-field">
+                <label asp-for="fl1id">@T("Enums.Nop.Core.Domain.FilterLevels.FilterLevelEnum.FilterLevel1")</label>
+                <select asp-for="fl1id" asp-items="Model.AvailableFilterLevel1Values" class="filter-level-select"
+                        data-trigger="filter-level1-select"
+                        data-url="@(Url.RouteUrl(NopRouteNames.Ajax.GET_FILTER_LEVEL_VALUES))"
+                        data-filterlevel2="#@Html.IdFor(model => model.fl2id)"
+                        data-filterlevel3="#@Html.IdFor(model => model.fl3id)"
+                        data-loading="#filter-levels-loading-progress">
+                </select>
+            </div>
+        }
+        @if (!Model.HideSearchFilterValue2)
+        {
+            <div class="fms-field">
+                <label asp-for="fl2id">@T("Enums.Nop.Core.Domain.FilterLevels.FilterLevelEnum.FilterLevel2")</label>
+                <select asp-for="fl2id" asp-items="Model.AvailableFilterLevel2Values" class="filter-level-select"
+                        data-trigger="filter-level2-select"
+                        data-url="@(Url.RouteUrl(NopRouteNames.Ajax.GET_FILTER_LEVEL_VALUES))"
+                        data-filterlevel1="#@Html.IdFor(model => model.fl1id)"
+                        data-filterlevel3="#@Html.IdFor(model => model.fl3id)"
+                        data-loading="#filter-levels-loading-progress">
+                </select>
+            </div>
+        }
+        @if (!Model.HideSearchFilterValue3)
+        {
+            <div class="fms-field">
+                <label asp-for="fl3id">@T("Enums.Nop.Core.Domain.FilterLevels.FilterLevelEnum.FilterLevel3")</label>
+                <select asp-for="fl3id" asp-items="Model.AvailableFilterLevel3Values" class="filter-level-select"></select>
+            </div>
+        }
+        <div class="fms-field fms-field--action">
+            <button type="button" id="filter-level-values-search" class="button-1 search-button-flv" disabled>Show parts</button>
+            <span id="filter-levels-loading-progress" style="display: none;" class="please-wait">@T("Common.Wait")</span>
+        </div>
+    </div>
+    <p class="fms-fitment__note">Bike not listed, or running a mixed fleet? <a href="@Url.RouteUrl(NopRouteNames.General.CONTACT_US)">Ask us to confirm fitment.</a></p>
+</form>
+
+<script asp-location="Footer">
+    $(function () {
+        var $form = $('#fms-fitment-form');
+        function checkFilterSelections() {
+            var allSelected = true;
+            $form.find('.filter-level-select').each(function () {
+                var v = $(this).val();
+                if (!v || v === "0") { allSelected = false; return false; }
+            });
+            $form.find('.search-button-flv').prop('disabled', !allSelected);
+        }
+        //dependent dropdowns start empty; say why instead of showing a blank box
+        function hintEmpty() {
+            $form.find('.filter-level-select').each(function (i) {
+                var $s = $(this);
+                if (i > 0 && $s.find('option').filter(function () { return this.value && this.value !== '0'; }).length === 0) {
+                    var prev = $.trim($form.find('.filter-level-select').eq(i - 1).closest('.fms-field').find('label').text()).toLowerCase();
+                    $s.html('<option value="">' + 'Pick a ' + prev + ' first' + '</option>').prop('disabled', true);
+                } else {
+                    $s.prop('disabled', false);
+                }
+            });
+        }
+        hintEmpty();
+        checkFilterSelections();
+        $form.on('change', '.filter-level-select', function () {
+            //public.filterlevelselect.js refills the next list via AJAX
+            setTimeout(function () { hintEmpty(); checkFilterSelections(); }, 0);
+            $(document).one('ajaxComplete', function () { hintEmpty(); checkFilterSelections(); });
+        });
+
+        $('#filter-level-values-search').on('click', function () {
+            var formData = new FormData($form[0]);
+            window.location.href = '@Url.RouteUrl(NopRouteNames.Standard.PRODUCT_SEARCH_BY_FILTER_LEVEL_VALUES)?' + new URLSearchParams(formData).toString();
+        });
+    });
+</script>

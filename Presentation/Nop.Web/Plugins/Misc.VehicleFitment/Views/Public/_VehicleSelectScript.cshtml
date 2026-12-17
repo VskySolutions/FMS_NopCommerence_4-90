@@ -1,0 +1,60 @@
+@model string
+@* Fills each dropdown from the one before it, in the element with this id (or that element itself); a picker that isn't a form
+   (see _VehicleSelect) is posted by a form made here, outside any other form *@
+<script asp-location="Footer">
+    (function () {
+        var root = document.getElementById('@Model');
+        (root.matches('[data-options-url]') ? [root] : root.querySelectorAll('[data-options-url]')).forEach(function (form) {
+            var selects = Array.prototype.slice.call(form.querySelectorAll('select'));
+            var button = form.querySelector('button');
+            function update() {
+                button.disabled = selects.some(function (s) { return !s.value; });
+            }
+
+            selects.forEach(function (select, i) {
+                select.addEventListener('change', function () {
+                    var later = selects.slice(i + 1);
+                    // Keep each later dropdown's placeholder, drop its stale options
+                    later.forEach(function (s) { s.length = 1; s.disabled = true; });
+                    update();
+
+                    var next = later[0];
+                    if (!next || !select.value)
+                        return;
+
+                    var params = new URLSearchParams({ level: next.dataset.level });
+                    selects.slice(0, i + 1).forEach(function (s) { params.set('l' + s.dataset.level, s.value); });
+                    fetch(form.dataset.optionsUrl + '?' + params, { credentials: 'same-origin' })
+                        .then(function (response) { return response.json(); })
+                        .then(function (options) {
+                            // A later change may have moved on; only fill if this choice still stands
+                            if (select.value !== params.get('l' + select.dataset.level))
+                                return;
+                            options.forEach(function (o) { next.add(new Option(o, o)); });
+                            next.disabled = false;
+                        });
+                });
+            });
+
+            if (form.tagName !== 'FORM')
+                button.addEventListener('click', function () {
+                    var post = document.createElement('form');
+                    post.method = 'post';
+                    post.action = form.dataset.action;
+                    var fields = { returnUrl: form.dataset.returnUrl, __RequestVerificationToken: form.dataset.token };
+                    selects.forEach(function (s) { fields['l' + s.dataset.level] = s.value; });
+                    Object.keys(fields).forEach(function (name) {
+                        var input = document.createElement('input');
+                        input.type = 'hidden';
+                        input.name = name;
+                        input.value = fields[name] || '';
+                        post.appendChild(input);
+                    });
+                    document.body.appendChild(post);
+                    post.submit();
+                });
+
+            update();
+        });
+    })();
+</script>

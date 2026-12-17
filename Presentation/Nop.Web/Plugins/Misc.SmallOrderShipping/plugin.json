@@ -1,0 +1,11 @@
+{
+  "Group": "Misc",
+  "FriendlyName": "Small order shipping",
+  "SystemName": "Misc.SmallOrderShipping",
+  "Version": "2.04",
+  "SupportedVersions": [ "4.90" ],
+  "Author": "muddro1",
+  "DisplayOrder": 1,
+  "FileName": "Nop.Plugin.Misc.SmallOrderShipping.dll",
+  "Description": "Adds a shipping charge to small physical orders that would otherwise ship for free, and leaves chosen products (additional charges, gift cards) out of order subtotal discounts."
+}

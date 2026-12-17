@@ -1,0 +1,105 @@
+@model PreviewModel
+@{
+    Layout = "_AdminLayout";
+    NopHtml.SetActiveMenuItemSystemName(XpsShipDefaults.MenuSales);
+    ViewBag.PageTitle = "XPS Ship";
+}
+
+<div class="content-header clearfix">
+    <h1 class="float-left">XPS Ship <small>preview List Orders</small></h1>
+</div>
+
+<section class="content">
+    <div class="container-fluid">
+        <partial name="~/Plugins/Misc.XpsShip/Views/Admin/_Nav.cshtml" model="@("Preview")" />
+
+        <div class="card card-default">
+            <div class="card-header"><h3 class="card-title">In XPS (@Model.Included.Count)</h3></div>
+            <div class="card-body">
+                <p class="text-muted small">What List Orders hands XPS on its next poll. The plugin can't see what XPS has already pulled.</p>
+                @if (!Model.Included.Any())
+                {
+                    <p class="text-muted">No order is going to XPS.</p>
+                }
+                else
+                {
+                    <table class="table table-sm table-bordered table-striped">
+                        <thead><tr><th>Order</th><th>Ship to</th><th>Items</th><th>Service</th>@if (Model.CanEdit) {<th></th>}</tr></thead>
+                        <tbody>
+                            @foreach (var row in Model.Included)
+                            {
+                                var to = row.Xps.Receiver;
+                                <tr>
+                                    <td><a asp-controller="Order" asp-action="Edit" asp-route-id="@row.OrderId">@row.OrderNumber</a>@if (row.Released) {<span class="badge badge-info ml-1">released</span>}</td>
+                                    <td>@(string.IsNullOrEmpty(to?.Company) ? to?.Name : $"{to.Company} ({to.Name})"), @to?.City @to?.State</td>
+                                    <td>@row.Xps.Items.Sum(i => i.Quantity)</td>
+                                    <td>@row.Xps.ShippingService</td>
+                                    @if (Model.CanEdit)
+                                    {
+                                        <td>
+                                            <form asp-action="PullBack" method="post" class="form-inline flex-nowrap">
+                                                <input type="hidden" name="orderId" value="@row.OrderId" />
+                                                <input type="hidden" name="hold" value="@(row.Released ? "false" : "true")" />
+                                                <input type="text" name="note" maxlength="1000" class="form-control form-control-sm mr-1" placeholder="Note (optional)" aria-label="Note for order @row.OrderNumber" />
+                                                <button type="submit" class="btn btn-sm btn-outline-secondary">@(row.Released ? "Pull back" : "Hold")</button>
+                                            </form>
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                <details>
+                    <summary class="text-muted small">Show what XPS receives (JSON)</summary>
+                    <pre style="max-height: 70vh; overflow: auto; white-space: pre-wrap;">@Model.Json</pre>
+                </details>
+            </div>
+        </div>
+
+        <div class="card card-default">
+            <div class="card-header"><h3 class="card-title">Left out (@Model.Excluded.Count)</h3></div>
+            <div class="card-body">
+                @if (!Model.Excluded.Any())
+                {
+                    <p class="text-muted">Every open order is in the list.</p>
+                }
+                else
+                {
+                    <table class="table table-sm table-bordered table-striped">
+                        <thead><tr><th>Order</th><th>Why</th>@if (Model.CanEdit) {<th></th>}</tr></thead>
+                        <tbody>
+                            @foreach (var row in Model.Excluded)
+                            {
+                                <tr>
+                                    <td><a asp-controller="Order" asp-action="Edit" asp-route-id="@row.OrderId">@row.OrderNumber</a></td>
+                                    <td>@row.Reason</td>
+                                    @if (Model.CanEdit)
+                                    {
+                                        <td>
+                                            @if (row.Release != null)
+                                            {
+                                                <form asp-action="Release" method="post" class="form-inline flex-nowrap">
+                                                    <input type="hidden" name="orderId" value="@row.OrderId" />
+                                                    <input type="hidden" name="release" value="@row.Release" />
+                                                    <input type="text" name="note" maxlength="1000" class="form-control form-control-sm mr-1" placeholder="Note (optional)" aria-label="Note for order @row.OrderNumber" />
+                                                    <button type="submit" class="btn btn-sm btn-outline-primary">Release</button>
+                                                </form>
+                                            }
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                <small class="text-muted">
+                    Release sends a left-out order on XPS's next poll. Hold or Pull back in the list above keeps one out until it is released again.
+                    A note is saved with the entry and added to the order's notes (staff only).
+                    Every release is listed on <a asp-action="Flags" asp-route-flag="@OrderFlags.Released">Hold &amp; release</a>.
+                    Running the preview also puts "do not ship" orders on hold, as a real poll would.
+                </small>
+            </div>
+        </div>
+    </div>
+</section>

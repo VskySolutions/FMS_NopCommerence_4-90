@@ -1,0 +1,153 @@
+@model BuilderEditModel
+@{
+    Layout = "_AdminLayout";
+    NopHtml.SetActiveMenuItemSystemName(GuidedBuilderDefaults.MenuBuilders);
+    ViewBag.PageTitle = Model.Id == 0 ? "Add a guided builder" : Model.Title;
+}
+
+<form asp-action="Edit" method="post">
+    <input type="hidden" asp-for="Id" />
+
+    <div class="content-header clearfix">
+        <h1 class="float-left">
+            @(Model.Id == 0 ? "Add a guided builder" : Model.Title)
+            <small><i class="fas fa-arrow-circle-left"></i> <a asp-action="List">back to the list</a></small>
+        </h1>
+        <div class="float-right">
+            @if (Model.Id != 0)
+            {
+                <a href="@(Url.RouteUrl(GuidedBuilderDefaults.RouteBuilder, new { key = Model.Key }) + "?" + GuidedBuilderDefaults.PreviewQuery + "=1")"
+                   target="_blank" class="btn btn-default"><i class="far fa-eye"></i> Preview</a>
+                <a asp-action="Export" asp-route-id="@Model.Id" class="btn btn-default"><i class="fas fa-download"></i> Export</a>
+            }
+            <button type="submit" name="command" value="checkskus" class="btn btn-info"><i class="fas fa-barcode"></i> Check SKUs</button>
+            <button type="submit" name="command" value="validate" class="btn btn-default"><i class="fas fa-check"></i> Validate</button>
+            <button type="submit" name="command" value="save" class="btn btn-primary"><i class="far fa-save"></i> Save</button>
+        </div>
+    </div>
+
+    <section class="content">
+        <div class="container-fluid">
+            @if (Model.Errors.Any())
+            {
+                <div class="alert alert-danger">
+                    <p><strong>Not saved. Fix these first:</strong></p>
+                    <ul class="mb-0">
+                        @foreach (var error in Model.Errors)
+                        {
+                            <li>@error</li>
+                        }
+                    </ul>
+                </div>
+            }
+
+            @if (Model.SkuChecks != null)
+            {
+                <div class="card card-default">
+                    <div class="card-header"><h3 class="card-title">Check SKUs <small>as a guest sees them; the definition below isn't saved yet</small></h3></div>
+                    <div class="card-body">
+                        <table class="table table-sm table-bordered mb-0">
+                            <thead>
+                                <tr>
+                                    <th>SKU</th>
+                                    <th>Product</th>
+                                    <th class="text-center">Found</th>
+                                    <th class="text-center">Published</th>
+                                    <th class="text-right">Guest price</th>
+                                    <th class="text-right">Stock</th>
+                                    <th>Backorders</th>
+                                    <th>Problems</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var row in Model.SkuChecks)
+                                {
+                                    <tr class="@(row.Problems.Any() ? "table-danger" : "")">
+                                        <td>
+                                            <code>@(string.IsNullOrEmpty(row.Sku) ? "(blank)" : row.Sku)</code>
+                                            @if (row.Options != null)
+                                            {
+                                                <br /><small>@row.Options</small>
+                                            }
+                                        </td>
+                                        <td>@row.Name</td>
+                                        <td class="text-center">@(row.Found ? "Yes" : "No")</td>
+                                        <td class="text-center">@(row.Found ? (row.Published ? "Yes" : "No") : "")</td>
+                                        <td class="text-right">@row.GuestPrice</td>
+                                        <td class="text-right">@(row.Found ? row.StockQuantity.ToString() : "")</td>
+                                        <td>@row.Backorders</td>
+                                        <td>@string.Join(" ", row.Problems)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            }
+
+            <div class="card card-default">
+                <div class="card-body">
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="Title">Title</label></div>
+                        <div class="col-md-9">
+                            <input asp-for="Title" class="form-control" />
+                            <small class="form-text text-muted">The page heading and browser title, e.g. KA3 Rifle Mount Builder.</small>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="Key">URL key</label></div>
+                        <div class="col-md-9">
+                            <div class="input-group">
+                                <div class="input-group-prepend"><span class="input-group-text">/builder/</span></div>
+                                <input asp-for="Key" class="form-control" />
+                            </div>
+                            <small class="form-text text-muted">Lowercase letters, numbers and dashes. Changing it breaks links people have saved.</small>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="MetaDescription">Meta description</label></div>
+                        <div class="col-md-9"><textarea asp-for="MetaDescription" class="form-control" rows="2"></textarea></div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="Published">Published</label></div>
+                        <div class="col-md-9">
+                            <input type="checkbox" asp-for="Published" class="mt-2" />
+                            <small class="form-text text-muted">Unpublished builders are hidden from customers. Use Preview to try them.</small>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="SortOrder">Sort order</label></div>
+                        <div class="col-md-9">
+                            <input asp-for="SortOrder" type="number" class="form-control" style="max-width: 120px;" />
+                            <small class="form-text text-muted">Lowest first on the /builders page and in the list widget, then by title.</small>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="DefinitionJson">Definition</label></div>
+                        <div class="col-md-9">
+                            <textarea asp-for="DefinitionJson" class="form-control" rows="30" spellcheck="false"
+                                      style="font-family: ui-monospace, monospace; font-size: 13px; white-space: pre; tab-size: 2;"></textarea>
+                            <details class="mt-2">
+                                <summary>How the definition works</summary>
+                                <ul class="mt-2">
+                                    <li><code>questions</code> are asked in order. <code>showIf</code> asks one only when earlier answers match.</li>
+                                    <li>A condition like <code>{ "supp": "no", "len": "long" }</code> needs every key to match; a value can be a list, <code>["a", "b"]</code>.
+                                        A list of conditions, <code>[ {...}, {...} ]</code>, matches when any of them does.</li>
+                                    <li><code>"multi": true</code> lets the customer tick any number of options, none included; a condition matches when its value was ticked.</li>
+                                    <li><code>outcomes</code> are checked top to bottom and the first whose <code>when</code> matches is shown. <code>"type": "contact"</code> shows the text and the contact phone and email instead of parts.</li>
+                                    <li>Each part has a <code>sku</code>, <code>qty</code> (the starting quantity; customers can change it), a <code>why</code> line, and optionally its own <code>when</code>
+                                        and preset options, <code>"attributes": { "Side": "Left" }</code> (attribute name and value name, as in the catalog).</li>
+                                    <li>Names, prices, pictures and stock come from the catalog by SKU. <code>promoteOnSkus</code> and <code>promoteOnCategories</code> (category SEO slugs)
+                                        show a "Use the builder" box on those pages.</li>
+                                    <li><code>summary</code> (up to @GuidedBuilderDefaults.SummaryMaxLength characters) is the text on this builder's card; without one the card uses <code>intro</code>.</li>
+                                    <li>Validate checks that every combination of answers reaches a result.</li>
+                                    <li>You can paste a whole exported or Claude-made builder file here; its key, title, meta description and sort order fill the fields above that are blank.</li>
+                                </ul>
+                            </details>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</form>

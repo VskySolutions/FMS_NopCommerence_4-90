@@ -1,0 +1,121 @@
+@model HeaderLinksModel
+@using Nop.Core.Domain.Customers
+@inject Nop.Core.IWebHelper webHelper
+
+<div class="header-links fms-links">
+    <ul>
+        @await Component.InvokeAsync(typeof(WidgetViewComponent), new { widgetZone = PublicWidgetZones.HeaderLinksBefore, additionalData = Model })
+        @* Account: hover (desktop), tap (touch) or keyboard opens a small menu; fms.js handles tap and Escape *@
+        @if (Model.IsAuthenticated)
+        {
+            <li class="fms-links__account fms-account">
+                <a href="@Url.RouteUrl(NopRouteNames.General.CUSTOMER_INFO)" class="ico-account fms-account__toggle" aria-haspopup="true" aria-expanded="false" aria-controls="fms-account-menu">
+                    <svg aria-hidden="true" viewBox="0 0 20 20" width="20" height="20"><circle cx="10" cy="7" r="3.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 18c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+                    <span>@T("Account.MyAccount")</span>
+                </a>
+                <div class="fms-account__menu" id="fms-account-menu">
+                    @if (!string.IsNullOrWhiteSpace(Model.CustomerName))
+                    {
+                        <p class="fms-account__who">Signed in as <strong>@Model.CustomerName</strong></p>
+                    }
+                    <ul>
+                        <li><a href="@Url.RouteUrl(NopRouteNames.General.CUSTOMER_INFO)">My account</a></li>
+                        <li><a href="@Url.RouteUrl(NopRouteNames.General.CUSTOMER_ORDERS)">Orders</a></li>
+                        <li><a href="@Url.RouteUrl(NopRouteNames.General.CUSTOMER_ADDRESSES)">Addresses</a></li>
+                        <li class="fms-account__sep"><a href="@Url.RouteUrl(NopRouteNames.Standard.LOGOUT)" class="ico-logout">@T("Account.Logout")</a></li>
+                    </ul>
+                </div>
+            </li>
+        }
+        else
+        {
+            var returnUrl = Context.Request.Query.TryGetValue("returnUrl", out var url) && !StringValues.IsNullOrEmpty(url)
+                ? url.ToString()
+                : webHelper.GetRawUrl(Context.Request);
+
+            <li class="fms-links__account fms-account">
+                <a href="@Url.RouteUrl(NopRouteNames.General.LOGIN, new { returnUrl })" class="ico-login fms-account__toggle" aria-haspopup="true" aria-expanded="false" aria-controls="fms-account-menu">
+                    <svg aria-hidden="true" viewBox="0 0 20 20" width="20" height="20"><circle cx="10" cy="7" r="3.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 18c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+                    <span>@T("Account.Login")</span>
+                </a>
+                <div class="fms-account__menu" id="fms-account-menu">
+                    <ul>
+                        <li><a href="@Url.RouteUrl(NopRouteNames.General.LOGIN, new { returnUrl })">Log in</a></li>
+                        @if (Model.RegistrationType != UserRegistrationType.Disabled)
+                        {
+                            <li><a href="@Url.RouteUrl(NopRouteNames.Standard.REGISTER, new { returnUrl })">Create an account</a></li>
+                        }
+                    </ul>
+                </div>
+            </li>
+        }
+        @if (Model.AllowPrivateMessages)
+        {
+            <li class="fms-links__secondary">
+                <a href="@Url.RouteUrl(NopRouteNames.Standard.PRIVATE_MESSAGES, new { tab = "" })" class="ico-inbox">
+                    <span class="inbox-label">@T("PrivateMessages.Inbox")</span>
+                    <span class="inbox-unread">@Model.UnreadPrivateMessages</span>
+                </a>
+            </li>
+        }
+        @if (Model.WishlistEnabled)
+        {
+            <li class="fms-links__secondary">
+                <a href="@Url.RouteUrl(NopRouteNames.General.WISHLIST)" class="ico-wishlist">
+                    <span class="wishlist-label">@T("Wishlist")</span>
+                    <span class="wishlist-qty">@T("Wishlist.HeaderQuantity", Model.WishlistItems)</span>
+                </a>
+            </li>
+        }
+        @if (Model.ShoppingCartEnabled)
+        {
+            <li id="topcartlink" class="fms-links__cart">
+                <a href="@Url.RouteUrl(NopRouteNames.General.CART)" class="ico-cart">
+                    <svg aria-hidden="true" viewBox="0 0 20 20" width="20" height="20"><path d="M2 3h2.4l2 10h9.4l1.7-7H5.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="7.5" cy="16.5" r="1.3" fill="currentColor"/><circle cx="14.5" cy="16.5" r="1.3" fill="currentColor"/></svg>
+                    <span class="cart-label">@T(NopRouteNames.General.CART)</span>
+                    <span class="cart-qty">@T("ShoppingCart.HeaderQuantity", Model.ShoppingCartItems)</span>
+                </a>
+            </li>
+        }
+        @await Component.InvokeAsync(typeof(WidgetViewComponent), new { widgetZone = PublicWidgetZones.HeaderLinksAfter, additionalData = Model })
+    </ul>
+    @if (Model.AllowPrivateMessages && !string.IsNullOrEmpty(Model.AlertMessage))
+    {
+        <script asp-location="Footer">
+            $(function() {
+                displayPopupNotification('@Html.Raw(JavaScriptEncoder.Default.Encode(Model.AlertMessage))', 'success', false);
+            });
+        </script>
+    }
+    @if (Model.ShoppingCartEnabled)
+    {
+        <script asp-location="Footer">
+            $(function() {
+                $('.header-upper').on({
+                    focus: function(){
+                        $('#flyout-cart').addClass('active');
+                    },
+                    focusout: function() {
+                        setTimeout(function() {
+                            if (!$('#topcartlink, #flyout-cart').find(':focus').length) {
+                                $('#flyout-cart').removeClass('active');
+                            }
+                        }, 0)
+                    },
+                    mouseenter: function() {
+                        $('#flyout-cart').addClass('active');
+                    },
+                    mouseleave: function() {
+                        $('#flyout-cart').removeClass('active');
+                    }
+                }, '#topcartlink, #flyout-cart');
+
+                var localized_data = {
+                    AjaxCartFailure: "@T("AjaxCart.Failure")"
+                };
+
+                AjaxCart.init(@Model.UsePopupNotifications.ToString().ToLowerInvariant(), '.header-links .cart-qty', '.header-links .wishlist-qty', '#flyout-cart', localized_data);
+            });
+        </script>
+    }
+</div>

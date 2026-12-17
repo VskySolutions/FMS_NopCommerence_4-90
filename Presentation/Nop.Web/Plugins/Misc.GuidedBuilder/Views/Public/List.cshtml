@@ -1,0 +1,9 @@
+@model BuilderListWidgetModel
+
+<div class="fms-builder-list-wrapper">
+    <partial name="@(GuidedBuilderDefaults.ViewsPath + "/Public/_Cards.cshtml")" model="Model.Cards" />
+    @if (Model.AllUrl != null)
+    {
+        <p class="fms-builder-list__all"><a href="@Model.AllUrl">See all builders</a></p>
+    }
+</div>

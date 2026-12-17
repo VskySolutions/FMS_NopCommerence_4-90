@@ -1,0 +1,108 @@
+@model ConfigureModel
+@using Nop.Plugin.Misc.VehicleFitment.Logic
+@{
+    Layout = "_AdminLayout";
+    NopHtml.SetActiveMenuItemSystemName(VehicleFitmentDefaults.MenuSettings);
+    ViewBag.PageTitle = "Vehicle fitment";
+}
+
+<div class="content-header clearfix">
+    <h1 class="float-left">Vehicle fitment <small>settings &amp; import</small></h1>
+</div>
+
+<section class="content">
+    <div class="container-fluid">
+        @if (!Model.CoreEnabled)
+        {
+            <div class="alert alert-warning">
+                nopCommerce's Filter levels feature is switched off, so shoppers can't pick a vehicle and nothing is filtered.
+                Switch it on under <a href="@Url.Content("~/Admin/Setting/FilterLevel")">Configuration → Settings → Filter (YMM) settings</a>.
+            </div>
+        }
+
+        <div class="card card-default">
+            <div class="card-header"><h3 class="card-title">How it fits together</h3></div>
+            <div class="card-body">
+                <p>
+                    Vehicles are nopCommerce's own filter level values (<strong>@Model.LevelNames</strong>; rename the levels in
+                    <a href="@Url.Content("~/Admin/Setting/FilterLevel")">Filter (YMM) settings</a>). Edit them under
+                    <a href="@Url.Content("~/Admin/FilterLevelValue/List")">Catalog → Filter level values</a>, and a product's vehicles on its
+                    page's <em>Filter level values</em> tab.
+                </p>
+                <p class="mb-0">
+                    @Model.VehicleCount vehicles, @Model.MappingCount product mappings. A product with no vehicles fits everything and is always listed.
+                    Uninstalling this plugin keeps all of it.
+                </p>
+            </div>
+        </div>
+
+        <form asp-action="Configure" method="post">
+            <div class="card card-default">
+                <div class="card-header"><h3 class="card-title">Storefront</h3></div>
+                <div class="card-body">
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="FilterListings">Filter product lists</label></div>
+                        <div class="col-md-9">
+                            <input type="checkbox" asp-for="FilterListings" class="mt-2" />
+                            <small class="form-text text-muted">
+                                Once a shopper picks a vehicle, category, manufacturer, vendor, tag and search lists show only parts that fit it, with a
+                                "Show all parts" button. Off: the vehicle bar shows the vehicle without filtering.
+                            </small>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="ShowFitBadge">Fit messages on the product page and cart</label></div>
+                        <div class="col-md-9">
+                            <input type="checkbox" asp-for="ShowFitBadge" class="mt-2" />
+                            <small class="form-text text-muted">"Fits your …" or "Doesn't fit your …", or a vehicle selector, on products that have vehicles.</small>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="HomePageCategoryId">"Show parts" opens</label></div>
+                        <div class="col-md-9">
+                            <select asp-for="HomePageCategoryId" asp-items="Model.AvailableCategories" class="form-control"></select>
+                            <small class="form-text text-muted">
+                                The category the FMS theme's "Shop by motorcycle" selector (home page hero) and header link open, filtered to parts
+                                that fit plus universal ones. With none, the header link is left to the theme and the selector stays on the page.
+                            </small>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary"><i class="far fa-save"></i> Save</button>
+                </div>
+            </div>
+        </form>
+
+        @if (Model.CanImportExport)
+        {
+            <div class="card card-default">
+                <div class="card-header"><h3 class="card-title">Fitment CSV</h3></div>
+                <div class="card-body">
+                    <p>One row per SKU and year range, with this header:</p>
+                    <pre class="border rounded p-2 bg-light"><code>@FitmentRows.Header
+FMS-1234,BMW,R 1250 GS,2019,2023
+FMS-1234,BMW,R 1250 GS Adventure,2019,
+FMS-5678,BMW,F 900 GS,2024,2025</code></pre>
+                    <p class="text-muted small">
+                        Each year in the range becomes a vehicle (Make / Model / Year), created if it doesn't exist yet. A blank YearTo means just YearFrom.
+                        @(Model.YearRequired ? "YearFrom is required." : "The third level is switched off, so the years may be blank.")
+                        A combination SKU maps its product. Rows that can't be read are skipped and listed.
+                    </p>
+                    <form asp-action="ImportCsv" method="post" enctype="multipart/form-data" class="mb-3">
+                        <div class="form-inline mb-2">
+                            <input type="file" name="file" accept=".csv,text/csv" class="form-control-file mr-2" required />
+                            <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-upload"></i> Import CSV</button>
+                        </div>
+                        <div class="form-check">
+                            <input type="checkbox" name="replace" value="true" id="replace" class="form-check-input" />
+                            <label for="replace" class="form-check-label">
+                                Replace: a product in the file loses any vehicle the file doesn't list for it (unless one of its rows was skipped).
+                                Off: vehicles are only added.
+                            </label>
+                        </div>
+                    </form>
+                    <a asp-action="ExportCsv" class="btn btn-outline-primary btn-sm"><i class="fas fa-download"></i> Export all fitment as CSV</a>
+                </div>
+            </div>
+        }
+    </div>
+</section>

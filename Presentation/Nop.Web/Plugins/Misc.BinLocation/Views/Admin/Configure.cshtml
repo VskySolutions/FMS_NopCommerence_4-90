@@ -1,0 +1,86 @@
+@model ConfigureModel
+@using Nop.Plugin.Misc.BinLocation.Controllers
+@using Nop.Plugin.Misc.BinLocation.Services
+@{
+    Layout = "_AdminLayout";
+    NopHtml.SetActiveMenuItemSystemName(BinLocationDefaults.MenuSettings);
+    ViewBag.PageTitle = "Bin locations";
+}
+
+<div class="content-header clearfix">
+    <h1 class="float-left">Bin locations <small>settings &amp; import</small></h1>
+</div>
+
+<section class="content">
+    <div class="container-fluid">
+        <partial name="~/Plugins/Misc.BinLocation/Views/Admin/_Nav.cshtml" model="@("Configure")" />
+
+        <form asp-action="Configure" method="post">
+            <div class="card card-default">
+                <div class="card-header"><h3 class="card-title">Invoice</h3></div>
+                <div class="card-body">
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="ShowOnInvoice">Show bins on the PDF invoice</label></div>
+                        <div class="col-md-9">
+                            <input type="checkbox" asp-for="ShowOnInvoice" class="mt-2" />
+                            <small class="form-text text-muted">Adds a bin column to the invoice: each line's bin (L27/L28 with an overflow), and each linked part's SKU and bin. The packing slip is unchanged.</small>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="BinLabel">Bin column header</label></div>
+                        <div class="col-md-9"><input asp-for="BinLabel" class="form-control" maxlength="50" /></div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="NoBinLabel">Label when there's no bin</label></div>
+                        <div class="col-md-9"><input asp-for="NoBinLabel" class="form-control" maxlength="50" /></div>
+                    </div>
+                    @if (Model.CanEdit)
+                    {
+                        <button type="submit" class="btn btn-primary"><i class="far fa-save"></i> Save</button>
+                    }
+                </div>
+            </div>
+        </form>
+
+        @if (Model.CanEdit)
+        {
+            <div class="card card-default">
+                <div class="card-header"><h3 class="card-title">Import from the old store</h3></div>
+                <div class="card-body">
+                    <p>
+                        The old 4.50 store kept bins in <code>Product.BinLocation</code> and <code>ProductAttributeCombination.AttBinLocation</code>.
+                        Run this query against its database and save the result as CSV <strong>with column headers</strong>:
+                    </p>
+                    <pre class="border rounded p-2 bg-light"><code>@BinImportService.LegacyExportSql</code></pre>
+                    <form asp-action="ImportLegacy" method="post" enctype="multipart/form-data" class="form-inline mb-2">
+                        <input type="file" name="file" accept=".csv,text/csv" class="form-control-file mr-2" required />
+                        <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-upload"></i> Import legacy CSV</button>
+                    </form>
+                    @if (Model.HasLegacyColumns)
+                    {
+                        <form asp-action="ImportLegacy" method="post" class="mb-2">
+                            <input type="hidden" name="fromDatabase" value="true" />
+                            <button type="submit" class="btn btn-outline-primary btn-sm"><i class="fas fa-database"></i> Import from this database's old columns</button>
+                        </form>
+                    }
+                    <p class="text-muted small mb-0">
+                        SKUs that already have a bin here are kept. Conflicting bins and bins with no SKU are skipped and listed, never guessed;
+                        set them in the bin manager afterwards. Running it again is safe.
+                    </p>
+                </div>
+            </div>
+
+            <div class="card card-default">
+                <div class="card-header"><h3 class="card-title">Data</h3></div>
+                <div class="card-body">
+                    <p>@Model.BinCount SKUs have a bin. Uninstalling the plugin keeps them.</p>
+                    <form asp-action="DeleteAllData" method="post" class="form-inline">
+                        <input name="confirmation" class="form-control form-control-sm mr-2" placeholder="Type @BinLocationAdminController.DeleteConfirmationWord" autocomplete="off" />
+                        <button type="submit" class="btn btn-danger btn-sm"><i class="far fa-trash-alt"></i> Delete all bin data</button>
+                    </form>
+                    <p class="text-muted small mt-2 mb-0">Export a CSV from the bin manager first; this can't be undone.</p>
+                </div>
+            </div>
+        }
+    </div>
+</section>

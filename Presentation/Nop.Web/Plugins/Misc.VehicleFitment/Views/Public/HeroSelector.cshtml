@@ -1,0 +1,56 @@
+@model VehicleBarModel
+@* The FMS theme's hero selector contract (zone fms_hero_fitment): the theme's own classes style it, so no CSS here *@
+
+<form class="fms-fitment" id="fms-fitment-form" method="post" asp-route="@VehicleFitmentDefaults.RouteSetVehicle"
+      data-options-url="@Url.RouteUrl(VehicleFitmentDefaults.RouteOptions)">
+    <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+    <div class="fms-fitment__head">
+        <h2 class="fms-fitment__title">Shop by motorcycle</h2>
+        <p class="fms-fitment__sub">Pick the bike. We'll show only the parts that fit it.</p>
+    </div>
+    <div class="fms-fitment__fields">
+        @for (var i = 0; i < Model.Levels.Count; i++)
+        {
+            var level = Model.Levels[i];
+            <div class="fms-field">
+                <label for="fit-l@(level.Level)">@level.Label</label>
+                <select id="fit-l@(level.Level)" name="l@(level.Level)" data-level="@level.Level" disabled="@(level.Options.Count == 0)">
+                    <option value="">@(i == 0 ? "Select" : $"Pick a {Model.Levels[i - 1].Label.ToLowerInvariant()} first")</option>
+                    @foreach (var option in level.Options)
+                    {
+                        <option value="@option">@option</option>
+                    }
+                </select>
+            </div>
+        }
+        <div class="fms-field fms-field--action">
+            <button type="submit" class="button-1" disabled>@Model.SubmitLabel</button>
+        </div>
+    </div>
+    @* One line either way, so choosing a bike doesn't grow the hero: the bike line stands in for the "not listed" line *@
+    <p class="fms-fitment__note">
+        @if (Model.VehicleName != null)
+        {
+            <text>Your bike: <strong>@Model.VehicleName</strong>.</text>
+            // After "Show all parts" the category would be unfiltered; Show parts above turns filtering back on
+            if (Model.LandingUrl != null && !Model.ShowAll)
+            {
+                <a href="@Model.LandingUrl">Show its parts.</a>
+            }
+            @* A link like its neighbour; it posts the form below, which can't nest in this one *@
+            <a href="#" role="button" onclick="document.getElementById('fms-fitment-clear').submit(); return false;">Clear</a>
+        }
+        else
+        {
+            <text>Bike not listed, or running a mixed fleet? <a href="@Url.RouteUrl("ContactUs")">Ask us to confirm fitment.</a></text>
+        }
+    </p>
+</form>
+@if (Model.VehicleName != null)
+{
+    <form id="fms-fitment-clear" method="post" asp-route="@VehicleFitmentDefaults.RouteClearVehicle" hidden>
+        <input type="hidden" name="returnUrl" value="@(Context.Request.PathBase + Context.Request.Path + Context.Request.QueryString)" />
+    </form>
+}
+
+@await Html.PartialAsync(VehicleFitmentDefaults.ViewsPath + "/Public/_VehicleSelectScript.cshtml", "fms-fitment-form")

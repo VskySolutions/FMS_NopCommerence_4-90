@@ -1,0 +1,140 @@
+@model FilesModel
+@{
+    Layout = "_AdminLayout";
+    NopHtml.SetActiveMenuItemSystemName(ProductDownloadsDefaults.MenuFiles);
+    ViewBag.PageTitle = "Product downloads";
+}
+
+<div class="content-header clearfix">
+    <h1 class="float-left">Product downloads <small>files</small></h1>
+</div>
+
+<section class="content">
+    <div class="container-fluid">
+        <partial name="~/Plugins/Misc.ProductDownloads/Views/Admin/_Nav.cshtml" model="@("Files")" />
+
+        @if (Model.CanEdit)
+        {
+            <div class="card card-default">
+                <div class="card-header"><h3 class="card-title">Upload a file</h3></div>
+                <div class="card-body">
+                    <form asp-action="Upload" method="post" enctype="multipart/form-data">
+                        <div class="form-row">
+                            <div class="col-md-4">
+                                <label for="upload-file">File</label>
+                                <input id="upload-file" type="file" name="file" class="form-control-file" required />
+                                <small class="text-muted">Up to @Model.MaxFileSizeMb MB. You link it to products on the next page, or upload straight from a product's Downloads card.</small>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="upload-title">Title</label>
+                                <input id="upload-title" name="title" class="form-control" maxlength="@ProductDownloadsDefaults.TitleMaxLength" placeholder="The file name when blank" />
+                            </div>
+                            <div class="col-md-4 d-flex align-items-end">
+                                <button type="submit" class="btn btn-primary"><i class="fas fa-upload"></i> Upload</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        }
+
+        <div class="card card-default">
+            <div class="card-body">
+                <form asp-action="Files" method="get" class="form-inline mb-3">
+                    <label for="search" class="sr-only">Search</label>
+                    <input id="search" name="search" value="@Model.Search" class="form-control mr-2" placeholder="Title or file name" />
+                    <label for="filter-section" class="mr-1">Section</label>
+                    <select id="filter-section" name="section" class="form-control mr-2">
+                        <option value="">Any</option>
+                        <option selected="@(Model.Section == ProductDownloadsDefaults.NoSection)">@ProductDownloadsDefaults.NoSection</option>
+                        @foreach (var name in Model.Sections)
+                        {
+                            <option selected="@(Model.Section == name)">@name</option>
+                        }
+                    </select>
+                    <label for="filter-library" class="mr-1">In library</label>
+                    <select id="filter-library" name="library" class="form-control mr-2">
+                        <option value="">Any</option>
+                        <option value="true" selected="@(Model.Library == true)">Yes</option>
+                        <option value="false" selected="@(Model.Library == false)">No</option>
+                    </select>
+                    <button type="submit" class="btn btn-default"><i class="fas fa-search"></i> Search</button>
+                </form>
+
+                @if (Model.Rows.Count == 0)
+                {
+                    <p class="text-muted mb-0">No files@(string.IsNullOrWhiteSpace(Model.Search) && Model.Section == null && Model.Library == null ? "" : " match") yet.</p>
+                }
+                else
+                {
+                    @if (Model.CanEdit)
+                    {
+                        @* The ids go comma-joined in one field: on this store only the first of a repeated form field arrives *@
+                        <form asp-action="BulkLibrary" method="post" id="bulk-library" class="form-inline mb-2">
+                            <input type="hidden" name="fileIds" id="bulk-ids" />
+                            <input type="hidden" name="returnQuery" value="@Context.Request.QueryString" />
+                            <span class="mr-2">With the ticked files:</span>
+                            <label for="bulk-section" class="mr-1">Section</label>
+                            <select id="bulk-section" name="section" class="form-control mr-2">
+                                <option value="">Leave as is</option>
+                                <option>@ProductDownloadsDefaults.NoSection</option>
+                                @foreach (var name in Model.Sections)
+                                {
+                                    <option>@name</option>
+                                }
+                            </select>
+                            <label for="bulk-show" class="mr-1">Show in library</label>
+                            <select id="bulk-show" name="show" class="form-control mr-2">
+                                <option value="">Leave as is</option>
+                                <option value="true">Yes</option>
+                                <option value="false">No</option>
+                            </select>
+                            <button type="submit" class="btn btn-default">Apply</button>
+                        </form>
+                    }
+                    <table class="table table-sm table-bordered mb-0">
+                        <thead>
+                            <tr>
+                                @if (Model.CanEdit)
+                                {
+                                    <th><input type="checkbox" id="bulk-all" aria-label="Tick all files" /></th>
+                                }
+                                <th>Title</th><th>File</th><th>Size</th><th>Products</th><th>Section</th><th>In library</th><th>Added</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in Model.Rows)
+                            {
+                                <tr>
+                                    @if (Model.CanEdit)
+                                    {
+                                        <td><input type="checkbox" class="bulk-file" value="@row.File.Id" aria-label="Tick @row.File.Title" /></td>
+                                    }
+                                    <td><a asp-action="Edit" asp-route-id="@row.File.Id">@row.File.Title</a></td>
+                                    <td>@row.File.FileName</td>
+                                    <td>@FileRules.FormatSize(row.File.SizeBytes)</td>
+                                    <td class="@(row.ProductCount == 0 ? "text-danger" : "")">@row.ProductCount</td>
+                                    @* A section dropped from the settings list still shows here, flagged, so it can be moved *@
+                                    <td class="@(row.File.Section != null && Library.FindSection(Model.Sections, row.File.Section) == null ? "text-danger" : "")">@row.File.Section</td>
+                                    <td>@(row.File.ShowInLibrary ? "Yes" : "No")</td>
+                                    <td>@row.File.CreatedOnUtc.ToString("yyyy-MM-dd")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    @if (Model.CanEdit)
+                    {
+                        <script>
+                            $(function () {
+                                $('#bulk-all').on('change', function () { $('.bulk-file').prop('checked', this.checked); });
+                                $('#bulk-library').on('submit', function () {
+                                    $('#bulk-ids').val($('.bulk-file:checked').map(function () { return this.value; }).get().join(','));
+                                });
+                            });
+                        </script>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+</section>

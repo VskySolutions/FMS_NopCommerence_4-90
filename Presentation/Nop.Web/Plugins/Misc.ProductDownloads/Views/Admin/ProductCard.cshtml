@@ -1,0 +1,69 @@
+@model ProductCardModel
+@inject Nop.Core.IWorkContext WorkContext
+@inject Nop.Services.Common.IGenericAttributeService GenericAttributeService
+@{
+    // Same pattern as core's cards on this page: nop-card requires both, and remembers collapse state per admin
+    const string hideBlockAttributeName = "ProductPage.HideProductDownloadsBlock";
+    var hideBlock = await GenericAttributeService.GetAttributeAsync<bool>(await WorkContext.GetCurrentCustomerAsync(), hideBlockAttributeName);
+}
+
+@*
+    This card sits inside the core product <form>: no nested forms, and its inputs have no name attributes,
+    so nothing here posts with the page's Save button. Everything goes by AJAX, one file per request.
+*@
+<nop-card asp-name="product-downloads" asp-icon="fas fa-file-download" asp-title="Downloads"
+          asp-hide-block-attribute-name="@hideBlockAttributeName" asp-hide="@hideBlock" asp-advanced="false">
+    <div class="card-body">
+        @if (Model.ProductId == 0)
+        {
+            <p class="text-muted">Save the product first, then add its downloads.</p>
+        }
+        else
+        {
+            <div id="pd-files" data-product-id="@Model.ProductId" data-url="@Url.Action("ProductFileList", "ProductDownloadsAdmin", new { area = "Admin", productId = Model.ProductId })">
+                <span class="text-muted"><i class="fas fa-spinner fa-spin"></i></span>
+            </div>
+
+            @if (Model.CanEdit)
+            {
+                <div class="border rounded p-3 mt-3">
+                    <strong>Upload files</strong>
+                    <div class="form-row mt-2">
+                        <div class="col-md-5">
+                            <label for="pd-upload-files">Files</label>
+                            <input id="pd-upload-files" type="file" multiple class="form-control-file" />
+                            <small class="text-muted">Any type except blocked ones, up to @Model.MaxFileSizeMb MB each. Names keep their case.</small>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="pd-upload-title">Title</label>
+                            <input id="pd-upload-title" class="form-control" maxlength="@ProductDownloadsDefaults.TitleMaxLength" placeholder="Blank, or several files: each file's name" />
+                        </div>
+                        <div class="col-md-3 d-flex align-items-end">
+                            <button type="button" class="btn btn-primary" id="pd-upload-btn"
+                                    data-url="@Url.Action("ProductUpload", "ProductDownloadsAdmin", new { area = "Admin" })"
+                                    data-max-bytes="@(Model.MaxFileSizeMb * 1024L * 1024L)" data-max-mb="@Model.MaxFileSizeMb">
+                                <i class="fas fa-upload"></i> Upload
+                            </button>
+                        </div>
+                    </div>
+                    <div class="small mt-1" id="pd-upload-status"></div>
+                </div>
+
+                <div class="border rounded p-3 mt-2">
+                    <strong>Add an existing file</strong>
+                    <p class="text-muted small mb-2">A file already on other products: it stays one file, so replacing it later updates every product.</p>
+                    <input id="pd-search" class="form-control" placeholder="Search by title or file name" autocomplete="off"
+                           data-url="@Url.Action("SearchFiles", "ProductDownloadsAdmin", new { area = "Admin" })"
+                           data-link-url="@Url.Action("ProductLink", "ProductDownloadsAdmin", new { area = "Admin" })" />
+                    <ul class="list-unstyled mt-2 mb-0" id="pd-search-results"></ul>
+                </div>
+            }
+            <p class="small mt-2 mb-0"><a href="@Url.Action("Files", "ProductDownloadsAdmin", new { area = "Admin" })">All files</a></p>
+        }
+    </div>
+</nop-card>
+
+@if (Model.ProductId > 0)
+{
+    <script asp-location="Footer" src="@Url.Content(ProductDownloadsDefaults.AdminScriptPath)"></script>
+}

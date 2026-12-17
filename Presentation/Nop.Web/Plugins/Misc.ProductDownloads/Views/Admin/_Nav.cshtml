@@ -1,0 +1,5 @@
+@model string
+<ul class="nav nav-pills mb-3">
+    <li class="nav-item"><a class="nav-link @(Model == "Files" ? "active" : "")" asp-action="Files">Files</a></li>
+    <li class="nav-item"><a class="nav-link @(Model == "Configure" ? "active" : "")" asp-action="Configure">Settings &amp; import</a></li>
+</ul>

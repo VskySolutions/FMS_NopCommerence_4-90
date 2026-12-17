@@ -1,0 +1,26 @@
+@using Nop.Core.Domain.Catalog
+
+@inject CatalogSettings catalogSettings
+@inject IThemeContext themeContext
+
+@{
+    Layout = "";
+    var themeName = await themeContext.GetWorkingThemeNameAsync();
+
+    //FMS does not ship an RTL stylesheet; styles.css is used for every language
+    NopHtml.AppendCssFileParts($"~/Themes/{themeName}/Content/css/styles.css");
+
+    if (catalogSettings.DisplayAllPicturesOnCatalogPages)
+    {
+        NopHtml.AppendCssFileParts("~/lib_npm/swiper/swiper-bundle.min.css");
+    }
+
+    NopHtml.AppendCssFileParts("~/lib_npm/jquery-ui-dist/jquery-ui.min.css");
+
+    //theme script (menu overflow). AddScriptParts puts it at the end of the
+    //footer list, after jQuery and public.ajaxcart.js
+    NopHtml.AddScriptParts(ResourceLocation.Footer, $"~/Themes/{themeName}/Content/js/fms.js");
+}
+<link rel="preload" href="@Url.Content($"~/Themes/{themeName}/Content/fonts/public-sans-latin-400-normal.woff2")" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="@Url.Content($"~/Themes/{themeName}/Content/fonts/overpass-latin-800-normal.woff2")" as="font" type="font/woff2" crossorigin />
+<meta name="theme-color" content="#0b1f3a" />

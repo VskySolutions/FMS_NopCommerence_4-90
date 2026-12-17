@@ -1,0 +1,14 @@
+{
+  "Group": "Misc",
+  "FriendlyName": "Announcement marquee",
+  "SystemName": "Misc.Marquee",
+  "Version": "2.00",
+  "SupportedVersions": [ "4.90" ],
+  "Author": "Custom",
+  "DisplayOrder": 1,
+  "FileName": "Nop.Plugin.Misc.Marquee.dll",
+  "Description": "A thin announcement bar above the store header with short messages, each with an optional link. The messages stand still and scroll only when they don't fit on one line, with a pause button",
+  "LimitedToStores": [],
+  "LimitedToCustomerRoles": [],
+  "DependsOnSystemNames": []
+}

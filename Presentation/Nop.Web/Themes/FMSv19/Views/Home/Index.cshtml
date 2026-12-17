@@ -1,0 +1,209 @@
+@using Nop.Services.Localization
+@using Nop.Core
+@using System.IO
+@using System.Text.Encodings.Web
+@inject ILocalizationService localizationService
+@inject IStoreContext storeContext
+@inject IThemeContext themeContext
+@inject IWorkContext workContext
+@inject Nop.Services.Customers.ICustomerService customerService
+@inject Nop.Services.Cms.IWidgetPluginManager widgetPluginManager
+@inject Nop.Services.Configuration.ISettingService settingService
+
+@{
+    Layout = "_ColumnsOne";
+
+    var store = await storeContext.GetCurrentStoreAsync();
+    var homepageTitle = await localizationService.GetLocalizedAsync(store, s => s.HomepageTitle);
+    if (!string.IsNullOrEmpty(homepageTitle))
+    {
+        NopHtml.AddTitleParts(homepageTitle);
+    }
+
+    var homepageDescription = await localizationService.GetLocalizedAsync(store, s => s.HomepageDescription);
+    if (!string.IsNullOrEmpty(homepageDescription))
+    {
+        NopHtml.AddMetaDescriptionParts(homepageDescription);
+    }
+
+    NopHtml.AppendPageCssClassParts("html-home-page");
+
+    //render the fitment selector first so the hero can fall back cleanly when
+    //filter levels are turned off (Catalog settings > Filter levels)
+    //Fitment selector. A plugin can replace the stock nopCommerce selector by rendering into the
+    //"fms_hero_fitment" widget zone; when that zone is empty the theme uses FilterLevelValueSearch.
+    string fitment;
+    using (var writer = new StringWriter())
+    {
+        (await Component.InvokeAsync(typeof(WidgetViewComponent), new { widgetZone = "fms_hero_fitment" })).WriteTo(writer, HtmlEncoder.Default);
+        fitment = writer.ToString();
+    }
+    if (string.IsNullOrWhiteSpace(fitment))
+    {
+        using var writer = new StringWriter();
+        (await Component.InvokeAsync(typeof(FilterLevelValueSearchViewComponent))).WriteTo(writer, HtmlEncoder.Default);
+        fitment = writer.ToString();
+    }
+    var hasFitment = !string.IsNullOrWhiteSpace(fitment);
+
+    //"Home page top" widgets: if one of them is a slider (nopCommerce's Swiper plugin or similar),
+    //show it in the hero picture area instead of the fixed photo
+    string homeTop;
+    using (var writer = new StringWriter())
+    {
+        (await Component.InvokeAsync(typeof(WidgetViewComponent), new { widgetZone = PublicWidgetZones.HomepageTop })).WriteTo(writer, HtmlEncoder.Default);
+        homeTop = writer.ToString();
+    }
+    //match the slider element itself: the Swiper plugin prints its CSS link even when it has no slides.
+    //shortcut: the whole zone moves with the slider, so other "Home page top" widgets go into the hero too
+    var heroHasSlider = homeTop.Contains("class=\"swiper", StringComparison.OrdinalIgnoreCase);
+    //"Ordering for agencies" band: the body comes from the topic with system name "HomepageOrdering",
+    //the topic title becomes the band heading. Nothing shows until that topic exists and is published.
+    string ordering;
+    using (var writer = new StringWriter())
+    {
+        (await Component.InvokeAsync(typeof(TopicBlockViewComponent), new { systemName = "HomepageOrdering" })).WriteTo(writer, HtmlEncoder.Default);
+        ordering = writer.ToString();
+    }
+
+    //"Buying from FMS" band: three tiles, then the Guided Builder plugin's cards from the "fms_builders_list" zone
+    string builders;
+    using (var writer = new StringWriter())
+    {
+        (await Component.InvokeAsync(typeof(WidgetViewComponent), new { widgetZone = "fms_builders_list" })).WriteTo(writer, HtmlEncoder.Default);
+        builders = writer.ToString();
+    }
+    //empty when the topic does not exist
+    var poUrl = await NopUrl.RouteTopicUrlAsync("OrderingWithPO");
+    if (string.IsNullOrEmpty(poUrl))
+    {
+        poUrl = "/ordering-with-a-po";
+    }
+
+    //Guided Builder (/builders): link to it only when the widget is active (Local plugins) and its Enabled setting is on
+    var hasBuilders = await widgetPluginManager.IsPluginActiveAsync("Misc.GuidedBuilder")
+        && await settingService.GetSettingByKeyAsync("guidedbuildersettings.enabled", true);
+    var isRegistered = await customerService.IsRegisteredAsync(await workContext.GetCurrentCustomerAsync());
+
+    var themeName = await themeContext.GetWorkingThemeNameAsync();
+    var heroBase = Url.Content($"~/Themes/{themeName}/Content/images/hero");
+}
+<div class="page home-page">
+    <div class="page-body">
+        @if (!heroHasSlider)
+        {
+            @Html.Raw(homeTop)
+        }
+
+        <section class="fms-hero2">
+            <div class="fms-hero2__panel">
+                <h1 class="fms-hero2__title">Police motor accessories and more.</h1>
+                <p class="fms-hero2__lede">Mounts, emergency lighting, radio, radar and lidar hardware, and the replacement parts that keep motor units on the road.</p>
+                @if (hasFitment)
+                {
+                    <div class="fms-hero2__fitment">
+                        @Html.Raw(fitment)
+                    </div>
+                }
+                else
+                {
+                    <a class="fms-hero2__cta button-1" href="@Url.RouteUrl(NopRouteNames.General.SEARCH)">Browse all parts</a>
+                }
+            </div>
+            <div class="fms-hero2__media @(heroHasSlider ? "fms-hero2__media--slider" : "")">
+                @if (heroHasSlider)
+                {
+                    @Html.Raw(homeTop)
+                }
+                else
+                {
+                @* Fallback photo (Content/images/hero-1024.jpg and hero-640.jpg). Set up the Swiper plugin in
+                   "Home page top" to show rotating pictures here instead. *@
+                <img src="@(heroBase)-1024.jpg" srcset="@(heroBase)-640.jpg 640w, @(heroBase)-1024.jpg 1024w" sizes="(min-width: 1001px) 50vw, 100vw"
+                     alt="BMW R 1300 RT-P police motorcycle with emergency lighting on a highway at dusk" width="1024" height="687" fetchpriority="high" />
+                }
+            </div>
+        </section>
+
+        <section class="fms-band fms-buying" aria-labelledby="fms-buying-title">
+            <div class="fms-buying__inner">
+                <header class="fms-band-head">
+                    <p class="fms-band-head__eyebrow">For agencies, dealers and officers</p>
+                    <h2 class="fms-band-head__title" id="fms-buying-title">Buying from FMS</h2>
+                </header>
+                <ul class="fms-buying__tiles">
+                    <li class="fms-tile">
+                        <svg class="fms-tile__icon" aria-hidden="true" viewBox="0 0 24 24" width="28" height="28"><path d="M9 5h11M9 12h11M9 19h11M3.5 5l1.2 1.2L7 4M3.5 12l1.2 1.2L7 11M3.5 19l1.2 1.2L7 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        <h3 class="fms-tile__title">Find the right parts</h3>
+                        @if (hasBuilders)
+                        {
+                            <p class="fms-tile__text">Answer a few questions and get the exact parts list for your motorcycle.</p>
+                            <a class="fms-tile__link" href="/builders">Start a builder</a>
+                        }
+                        else
+                        {
+                            <p class="fms-tile__text">Pick your motorcycle and see only the parts that fit it.</p>
+                            <a class="fms-tile__link" href="@Url.RouteUrl(NopRouteNames.Standard.PRODUCT_SEARCH_BY_FILTER_LEVEL_VALUES)">Shop by motorcycle</a>
+                        }
+                    </li>
+                    <li class="fms-tile">
+                        <svg class="fms-tile__icon" aria-hidden="true" viewBox="0 0 24 24" width="28" height="28"><path d="M6 2.75h8.5L19 7.25V21.25H6z M14.5 2.75v4.5H19 M9 12h7M9 15.5h7M9 8.5h3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+                        <h3 class="fms-tile__title">Order with a purchase order</h3>
+                        <p class="fms-tile__text">Agencies can order on a PO. Build an estimate for approval, or just contact us and we'll set it up.</p>
+                        <a class="fms-tile__link" href="@poUrl">How PO ordering works</a>
+                    </li>
+                    <li class="fms-tile">
+                        <svg class="fms-tile__icon" aria-hidden="true" viewBox="0 0 24 24" width="28" height="28"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4 21c.9-4.2 4.1-6.5 8-6.5s7.1 2.3 8 6.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                        @if (isRegistered)
+                        {
+                            <h3 class="fms-tile__title">Your account</h3>
+                            <p class="fms-tile__text">Your saved estimates, PDF and Excel downloads, and order history.</p>
+                            <a class="fms-tile__link" href="@Url.RouteUrl(NopRouteNames.General.CUSTOMER_INFO)">Go to your account</a>
+                        }
+                        else
+                        {
+                            <h3 class="fms-tile__title">Create an account</h3>
+                            <p class="fms-tile__text">Save estimates, download them as PDF or Excel, and track your orders.</p>
+                            <a class="fms-tile__link" href="@Url.RouteUrl(NopRouteNames.Standard.REGISTER)">Create an account</a>
+                        }
+                    </li>
+                </ul>
+                @if (!string.IsNullOrWhiteSpace(builders))
+                {
+                    <div class="fms-buying__builders">
+                        <div class="fms-buying__builders-head">
+                            <h3 class="fms-buying__builders-title">Parts builders</h3>
+                            <a class="fms-buying__builders-all" href="/builders">See all builders</a>
+                        </div>
+                        @Html.Raw(builders)
+                    </div>
+                }
+            </div>
+        </section>
+
+        @await Component.InvokeAsync(typeof(WidgetViewComponent), new { widgetZone = PublicWidgetZones.HomepageBeforeCategories })
+        @await Component.InvokeAsync(typeof(HomepageCategoriesViewComponent))
+        @await Component.InvokeAsync(typeof(WidgetViewComponent), new { widgetZone = PublicWidgetZones.HomepageBeforeProducts })
+        @await Component.InvokeAsync(typeof(HomepageProductsViewComponent))
+        @await Component.InvokeAsync(typeof(WidgetViewComponent), new { widgetZone = PublicWidgetZones.HomepageBeforeBestSellers })
+        @await Component.InvokeAsync(typeof(HomepageBestSellersViewComponent))
+        @* Shipping and warranty boxes (topic "HomepageText"): reassurance near the decision, after the products *@
+        @await Component.InvokeAsync(typeof(TopicBlockViewComponent), new { systemName = "HomepageText" })
+        @if (!string.IsNullOrWhiteSpace(ordering))
+        {
+            <section class="fms-band fms-ordering" aria-label="Ordering for agencies and dealers">
+                <div class="fms-ordering__inner">
+                    <p class="fms-ordering__eyebrow">For agencies and dealers</p>
+                    @Html.Raw(ordering)
+                </div>
+            </section>
+        }
+        @await Component.InvokeAsync(typeof(WidgetViewComponent), new { widgetZone = PublicWidgetZones.HomepageBeforeNews })
+        @await Component.InvokeAsync(typeof(HomepageNewsViewComponent))
+        @* Optional second topic, shown after the news: create a topic with system name "HomepageBottom" (e.g. contact and newsletter sections) *@
+        @await Component.InvokeAsync(typeof(TopicBlockViewComponent), new { systemName = "HomepageBottom" })
+        @await Component.InvokeAsync(typeof(WidgetViewComponent), new { widgetZone = PublicWidgetZones.HomepageBeforePoll })
+        @await Component.InvokeAsync(typeof(HomepagePollsViewComponent))
+        @await Component.InvokeAsync(typeof(WidgetViewComponent), new { widgetZone = PublicWidgetZones.HomepageBottom })
+    </div>
+</div>

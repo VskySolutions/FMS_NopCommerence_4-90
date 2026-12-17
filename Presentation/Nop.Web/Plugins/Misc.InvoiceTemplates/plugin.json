@@ -1,0 +1,14 @@
+{
+  "Group": "Misc",
+  "FriendlyName": "Invoice templates",
+  "SystemName": "Misc.InvoiceTemplates",
+  "Version": "2.02",
+  "SupportedVersions": [ "4.90" ],
+  "Author": "Custom",
+  "DisplayOrder": 1,
+  "FileName": "Nop.Plugin.Misc.InvoiceTemplates.dll",
+  "Description": "The PDF invoice and packing slip as HTML templates edited in admin, with order, item and bin tokens",
+  "LimitedToStores": [],
+  "LimitedToCustomerRoles": [],
+  "DependsOnSystemNames": []
+}

@@ -1,0 +1,10 @@
+@model PublicJumpLinkModel
+@* Under the short description: the files list sits below add to cart, a long scroll away on a phone. It always scrolls
+   to the list, whatever the number of files, so the down arrow says where it goes; 44px tall for a thumb. The theme sets
+   a { color: inherit }, so the colour is explicit. *@
+<p class="pd-jump-wrap" style="margin: 4px 0;">
+    <a class="pd-jump" href="#pd-title" style="display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 600; font-size: .9375rem; color: var(--link, #1b5cb8); text-decoration: underline; text-underline-offset: 3px;">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v10"/><path d="M3.75 8.5 8 12.75l4.25-4.25"/></svg>
+        @Model.Heading (@Model.Count)
+    </a>
+</p>

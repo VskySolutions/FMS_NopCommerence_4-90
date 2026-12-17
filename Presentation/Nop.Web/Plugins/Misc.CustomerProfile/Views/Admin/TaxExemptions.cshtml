@@ -1,0 +1,248 @@
+@model TaxExemptionsModel
+@inject Nop.Plugin.Misc.CustomerProfile.Logic.IStoreClock Clock
+@inject Nop.Plugin.Misc.CustomerProfile.Services.IIssuingStateService IssuingStateService
+@{
+    Layout = "_AdminLayout";
+    NopHtml.SetActiveMenuItemSystemName(CustomerProfileDefaults.MenuTaxExemptions);
+    const string P = CustomerProfileDefaults.LocalePrefix;
+    ViewBag.Title = T(P + "Admin.TaxExemptions").Text;
+    var states = await IssuingStateService.GetStatesAsync();
+    var asEntered = T(P + "TaxExemption.IssuingState.AsEntered").Text;
+    var confirmGrace = string.Format(T(P + "Exempt.Confirm.GracePeriod").Text, Model.GraceDays);
+    var confirmRemove = T(P + "Exempt.Confirm.RemoveNow").Text;
+    var confirmCancel = T(P + "Exempt.Confirm.Cancel").Text;
+    var confirmRemoveOnly = T(P + "Exempt.Confirm.RemoveOnly").Text;
+    var helpGrace = string.Format(T(P + "Exempt.Help.GracePeriod").Text, Model.GraceDays);
+    var helpRemove = T(P + "Exempt.Help.RemoveNow").Text;
+    var helpRemoveOnly = T(P + "Exempt.Help.RemoveOnly").Text;
+    var helpCancel = T(P + "Exempt.Help.Cancel").Text;
+    string Js(string text) => System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(text);
+    string FilterLabel(ExemptFilter filter) => filter switch
+    {
+        ExemptFilter.Default or ExemptFilter.PendingReview or ExemptFilter.AllWithCertificates => T(P + "Exempt.Filter." + filter).Text,
+        _ => T(P + "Exempt.Status." + filter).Text
+    };
+    const int Columns = 9;
+}
+
+<div class="content-header clearfix">
+    <h1 class="float-left">Customer Profile <small>@T(P + "Admin.TaxExemptions")</small></h1>
+    <div class="float-right">
+        <a class="btn btn-default" asp-action="TaxExemptCustomersCsv" asp-route-filter="@Model.Filter" asp-route-customer="@Model.Customer"
+           asp-route-dealership="@Model.Dealership" asp-route-sort="@Model.Sort">
+            <i class="fas fa-file-csv"></i> @T(P + "Exempt.Csv")
+        </a>
+        <a class="btn btn-default" asp-action="Export" asp-route-filter="All" title="@T(P + "Data.Export.Hint")">
+            <i class="fas fa-file-archive"></i> @T(P + "Data.Export")
+        </a>
+    </div>
+</div>
+
+<section class="content">
+    <div class="container-fluid">
+        <div class="card card-default">
+            <div class="card-body">
+                <p class="text-muted">@T(P + "Exempt.Intro") @string.Format(T(P + "Exempt.Count").Text, Model.TotalCount)</p>
+                <form method="get" asp-action="TaxExemptions" class="form-inline mb-3">
+                    <label class="mr-2" for="filter">@T(P + "Admin.Filter")</label>
+                    <select class="form-control form-control-sm mr-3" id="filter" name="filter">
+                        @foreach (var filter in Enum.GetValues<ExemptFilter>())
+                        {
+                            <option value="@filter" selected="@(filter == Model.Filter)">@FilterLabel(filter)</option>
+                        }
+                    </select>
+                    <input class="form-control form-control-sm mr-2" name="customer" value="@Model.Customer" placeholder="@T(P + "Admin.Customer")" aria-label="@T(P + "Admin.Customer")" />
+                    <input class="form-control form-control-sm mr-3" name="dealership" value="@Model.Dealership" placeholder="@T(P + "Dealership")" aria-label="@T(P + "Dealership")" />
+                    <label class="mr-2" for="sort">@T(P + "Exempt.Sort")</label>
+                    <select class="form-control form-control-sm mr-3" id="sort" name="sort">
+                        @foreach (var sort in Enum.GetValues<ExemptSort>())
+                        {
+                            <option value="@sort" selected="@(sort == Model.Sort)">@T(P + "Exempt.Sort." + sort)</option>
+                        }
+                    </select>
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-search"></i> @T(P + "Admin.Search")</button>
+                </form>
+
+                @if (!Model.Rows.Any())
+                {
+                    <p class="text-muted">@T(P + "Admin.NoData")</p>
+                }
+                else
+                {
+                    <div class="card card-default" id="cp-actions-help">
+                        <div class="card-header">
+                            <h3 class="card-title">@T(P + "Exempt.Help.Title")</h3>
+                            <div class="card-tools">
+                                <button type="button" class="btn btn-tool" data-card-widget="collapse" aria-label="@T(P + "Exempt.Help.Title")"><i class="fas fa-minus"></i></button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <ul class="mb-0 pl-3">
+                                <li><strong>@T(P + "Exempt.Action.GracePeriod"):</strong> @helpGrace</li>
+                                <li><strong>@T(P + "Exempt.Action.RemoveNow"):</strong> @helpRemove</li>
+                                <li><strong>@T(P + "Exempt.Action.RemoveOnly"):</strong> @helpRemoveOnly</li>
+                                <li><strong>@T(P + "Exempt.Action.Cancel"):</strong> @helpCancel</li>
+                                <li><strong>@T(P + "Exempt.Action.Review"):</strong> @T(P + "Exempt.Help.Review")</li>
+                                <li><strong>@T(P + "Exempt.Action.History"):</strong> @T(P + "Exempt.Help.History")</li>
+                                <li><strong>@T(P + "Admin.View"):</strong> @T(P + "Exempt.Help.View") <strong>@T(P + "Admin.ReviewOnCard"):</strong> @T(P + "Admin.Review.Hint")</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <script>
+                        // Open the first time; after that the collapsed or open state is remembered per browser
+                        (function () {
+                            var key = 'customer-profile.exempt-actions-help', $card = $('#cp-actions-help');
+                            try {
+                                if (localStorage.getItem(key) === 'collapsed') {
+                                    $card.addClass('collapsed-card').find('.card-tools i').removeClass('fa-minus').addClass('fa-plus');
+                                }
+                            } catch (e) { }
+                            $card.on('collapsed.lte.cardwidget', function () { try { localStorage.setItem(key, 'collapsed'); } catch (e) { } });
+                            $card.on('expanded.lte.cardwidget', function () { try { localStorage.setItem(key, 'open'); } catch (e) { } });
+                        })();
+                    </script>
+                    <form method="post" asp-action="TaxExemptCustomersAction" asp-route-filter="@Model.Filter" asp-route-customer="@Model.Customer"
+                          asp-route-dealership="@Model.Dealership" asp-route-sort="@Model.Sort" asp-route-page="@(Model.PageIndex + 1)"
+                          onsubmit="var f = this; setTimeout(function () { f.querySelectorAll('button[type=submit]').forEach(function (b) { b.disabled = true; }); });">
+                        @if (Model.CanEdit)
+                        {
+                            <div class="mb-2">
+                                <span class="mr-2">@T(P + "Exempt.Selected")</span>
+                                <button type="submit" name="act" value="GracePeriod" class="btn btn-warning btn-sm" title="@helpGrace" onclick="return confirm('@Html.Raw(Js(confirmGrace))')">@T(P + "Exempt.Action.GracePeriod")</button>
+                                <button type="submit" name="act" value="RemoveNow" class="btn btn-danger btn-sm" title="@helpRemove" onclick="return confirm('@Html.Raw(Js(confirmRemove))')">@T(P + "Exempt.Action.RemoveNow")</button>
+                                <button type="submit" name="act" value="RemoveOnly" class="btn btn-danger btn-sm" title="@helpRemoveOnly" onclick="return confirm('@Html.Raw(Js(confirmRemoveOnly))')">@T(P + "Exempt.Action.RemoveOnly")</button>
+                                <button type="submit" name="act" value="Cancel" class="btn btn-default btn-sm" title="@helpCancel" onclick="return confirm('@Html.Raw(Js(confirmCancel))')">@T(P + "Exempt.Action.Cancel")</button>
+                            </div>
+                        }
+                        <table class="table table-bordered table-hover">
+                            <thead>
+                                <tr>
+                                    <th><input type="checkbox" aria-label="@T(P + "Exempt.SelectAll")" onclick="document.querySelectorAll('input[name=customerIds]').forEach(function (b) { b.checked = this.checked; }, this)" /></th>
+                                    <th>@T(P + "Admin.Customer")</th>
+                                    <th>@T(P + "Dealership")</th>
+                                    <th>@T(P + "Exempt.TaxExempt")</th>
+                                    <th>@T(P + "Exempt.CertificateStatus")</th>
+                                    <th>@T(P + "Exempt.LastOrder")</th>
+                                    <th>@T(P + "Exempt.Orders")</th>
+                                    <th>@T(P + "Exempt.OpenRequest")</th>
+                                    <th>@T(P + "Exempt.Actions")</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var row in Model.Rows)
+                                {
+                                    var request = row.OpenRequest;
+                                    var certificate = row.Certificate;
+                                    // View-only admins get the card link only
+                                    var pending = Model.CanEdit ? row.Pending : null;
+                                    var orders = Model.Orders.GetValueOrDefault(row.CustomerId);
+                                    <tr>
+                                        <td><input type="checkbox" name="customerIds" value="@row.CustomerId" aria-label="@row.Email" /></td>
+                                        <td>
+                                            <a asp-controller="Customer" asp-action="Edit" asp-route-id="@row.CustomerId">@(string.IsNullOrEmpty(row.Name) ? row.Email : row.Name)</a>
+                                            <br /><small class="text-muted">@row.Email @(string.IsNullOrEmpty(row.Company) ? "" : "· " + row.Company)</small>
+                                        </td>
+                                        <td>@row.Dealership</td>
+                                        <td>@(row.IsTaxExempt ? T(P + "Exempt.Yes") : T(P + "Exempt.No"))</td>
+                                        <td>
+                                            @T(P + "Exempt.Status." + row.Status.Status)
+                                            @if (row.Status.ValidUntil is { } until)
+                                            {
+                                                <br /><small class="text-muted">@string.Format(T(P + "Exempt.ValidUntil").Text, until.ToShortDateString())</small>
+                                            }
+                                            @if (certificate != null && !string.IsNullOrWhiteSpace(certificate.IssuingState))
+                                            {
+                                                <br /><small class="text-muted">@IssuingStates.Display(certificate.IssuingState, states, asEntered)</small>
+                                            }
+                                            @if (row.Reason is { } reason)
+                                            {
+                                                <br /><small class="text-muted">@T(P + "TaxExemption.Reason." + reason)</small>
+                                            }
+                                            <div class="d-flex flex-wrap align-items-center mt-1">
+                                                @if (certificate != null)
+                                                {
+                                                    <a class="mr-2" asp-action="CertificateFile" asp-route-id="@certificate.Id" target="_blank" rel="noopener" title="@T(P + "Exempt.Help.View")">@T(P + "Admin.View")</a>
+                                                }
+                                                @if (row.CertificateCount > 0)
+                                                {
+                                                    <button type="button" class="btn btn-link btn-xs p-0 mr-2 cp-history-toggle" aria-expanded="false" aria-controls="cp-history-@row.CustomerId"><i class="fas fa-chevron-down mr-1" aria-hidden="true"></i>@string.Format(T(P + "Exempt.History").Text, row.CertificateCount)</button>
+                                                }
+                                            </div>
+                                            @if (row.Pending != null)
+                                            {
+                                                <div class="d-flex flex-wrap align-items-center mt-1">
+                                                    @if (pending != null)
+                                                    {
+                                                        <button type="button" class="btn btn-primary btn-xs mr-2 cp-review-toggle" aria-expanded="false" aria-controls="cp-review-@pending.Id"><i class="fas fa-chevron-down mr-1" aria-hidden="true"></i>@T(P + "Admin.Review")</button>
+                                                    }
+                                                    <a class="small" asp-controller="Customer" asp-action="Edit" asp-route-id="@row.CustomerId" asp-fragment="cp-certificates" title="@T(P + "Admin.Review.Hint")">@T(P + "Admin.ReviewOnCard")</a>
+                                                </div>
+                                            }
+                                        </td>
+                                        <td>@(orders == null ? T(P + "Exempt.NoOrders").Text : Clock.ToStoreDate(orders.LastOrderUtc).ToShortDateString())</td>
+                                        <td>@(orders?.Count ?? 0)</td>
+                                        <td>
+                                            @if (request != null)
+                                            {
+                                                @T(P + "Exempt.Mode." + request.Mode)
+                                                <br /><small class="text-muted">@string.Format(T(P + "Exempt.RequestedOn").Text, Clock.ToStoreDate(request.RequestedOnUtc).ToShortDateString())</small>
+                                                @if (request.DeadlineOn is { } deadline)
+                                                {
+                                                    <br /><small class="text-muted">@string.Format(T(P + "Exempt.Deadline").Text, deadline.ToShortDateString())</small>
+                                                }
+                                            }
+                                        </td>
+                                        <td class="text-nowrap">
+                                            @if (Model.CanEdit)
+                                            {
+                                                if (row.IsTaxExempt)
+                                                {
+                                                    <button type="submit" name="act" value="GracePeriod:@row.CustomerId" class="btn btn-warning btn-xs" title="@helpGrace" onclick="return confirm('@Html.Raw(Js(confirmGrace))')">@T(P + "Exempt.Action.GracePeriod")</button>
+                                                    <button type="submit" name="act" value="RemoveNow:@row.CustomerId" class="btn btn-danger btn-xs" title="@helpRemove" onclick="return confirm('@Html.Raw(Js(confirmRemove))')">@T(P + "Exempt.Action.RemoveNow")</button>
+                                                }
+                                                if (row.IsTaxExempt || request != null)
+                                                {
+                                                    <button type="submit" name="act" value="RemoveOnly:@row.CustomerId" class="btn btn-danger btn-xs" title="@helpRemoveOnly" onclick="return confirm('@Html.Raw(Js(confirmRemoveOnly))')">@T(P + "Exempt.Action.RemoveOnly")</button>
+                                                }
+                                                if (request != null)
+                                                {
+                                                    <button type="submit" name="act" value="Cancel:@row.CustomerId" class="btn btn-default btn-xs" title="@helpCancel" onclick="return confirm('@Html.Raw(Js(confirmCancel))')">@T(P + "Exempt.Action.Cancel")</button>
+                                                }
+                                            }
+                                        </td>
+                                    </tr>
+                                    @if (pending != null)
+                                    {
+                                        <tr id="cp-review-@pending.Id" class="bg-light" hidden>
+                                            <td colspan="@Columns">
+                                                @if (pending.Id != certificate?.Id)
+                                                {
+                                                    @* A renewal: the status above is the current certificate, so link the one being reviewed *@
+                                                    <a asp-action="CertificateFile" asp-route-id="@pending.Id" target="_blank" rel="noopener">@T(P + "Exempt.ViewPending")</a>
+                                                }
+                                                <partial name="~/Plugins/Misc.CustomerProfile/Views/Admin/_CertificateReview.cshtml" model="pending" />
+                                            </td>
+                                        </tr>
+                                    }
+                                    @if (row.CertificateCount > 0)
+                                    {
+                                        <tr id="cp-history-@row.CustomerId" class="bg-light" hidden>
+                                            <td colspan="@Columns">
+                                                <div class="cp-history" data-url="@Url.Action("CertificateList", "CustomerProfileAdmin", new { area = "Admin", customerId = row.CustomerId, history = true })">
+                                                    <span class="text-muted"><i class="fas fa-spinner fa-spin"></i></span>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </form>
+                    <partial name="~/Plugins/Misc.CustomerProfile/Views/Admin/_Pager.cshtml" model="Model" />
+                }
+            </div>
+        </div>
+    </div>
+</section>
+
+<script asp-location="Footer" src="@Url.Content(CustomerProfileDefaults.AdminScriptPath)"></script>

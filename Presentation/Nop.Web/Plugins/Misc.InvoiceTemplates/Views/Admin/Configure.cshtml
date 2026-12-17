@@ -1,0 +1,136 @@
+@model ConfigureModel
+@{
+    Layout = "_AdminLayout";
+    NopHtml.SetActiveMenuItemSystemName(InvoiceTemplatesDefaults.MenuItem);
+    ViewBag.PageTitle = "Invoice templates";
+
+    var documents = new[]
+    {
+        (Kind: DocumentKind.Invoice, Title: "Invoice", Prefix: nameof(Model.Invoice), Model: Model.Invoice),
+        (Kind: DocumentKind.PackingSlip, Title: "Packing slip", Prefix: nameof(Model.PackingSlip), Model: Model.PackingSlip)
+    };
+}
+
+<form asp-action="Configure" method="post" id="invoice-templates-form">
+    <div class="content-header clearfix">
+        <h1 class="float-left">Invoice templates</h1>
+        <div class="float-right">
+            <button type="submit" class="btn btn-primary"><i class="far fa-save"></i> Save</button>
+        </div>
+    </div>
+
+    <section class="content">
+        <div class="container-fluid">
+            <div class="card card-default">
+                <div class="card-body">
+                    <p class="mb-2">
+                        The PDF invoice and packing slip, as HTML. Each document can have several saved templates; the one picked
+                        under "Prints" replaces the standard document everywhere it prints (admin, the customer's order page,
+                        email attachments). If a template fails, the standard document prints instead and the error goes to the log.
+                    </p>
+                    <div class="form-inline">
+                        <label class="mr-2" for="orderNumber">Preview with order</label>
+                        <input id="orderNumber" name="orderNumber" class="form-control form-control-sm mr-2" placeholder="Order number" autocomplete="off" />
+                        <small class="text-muted">The preview buttons use the template as typed, before saving. A packing slip uses the order's first shipment.</small>
+                    </div>
+                </div>
+            </div>
+
+            @foreach (var document in documents)
+            {
+                var title = document.Title.ToLowerInvariant();
+                <div class="card card-default">
+                    <div class="card-header"><h3 class="card-title">@document.Title</h3></div>
+                    <div class="card-body">
+                        <input type="hidden" name="@(document.Prefix).TemplateId" value="@document.Model.TemplateId" />
+                        <div class="form-group row">
+                            <div class="col-md-2"><label class="col-form-label" for="@(document.Prefix)-prints">Prints</label></div>
+                            <div class="col-md-5">
+                                <select id="@(document.Prefix)-prints" name="@(document.Prefix).PrintsId" class="form-control">
+                                    <option value="0" selected="@(document.Model.PrintsId == 0)">The standard @title (no template)</option>
+                                    @foreach (var template in document.Model.Templates)
+                                    {
+                                        <option value="@template.Value" selected="@(template.Value == document.Model.PrintsId.ToString())">@template.Text</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group row">
+                            <div class="col-md-2"><label class="col-form-label" for="@(document.Prefix)-open">Edit</label></div>
+                            <div class="col-md-5">
+                                <select id="@(document.Prefix)-open" name="@(document.Prefix).OpenId" class="form-control">
+                                    @foreach (var template in document.Model.Templates)
+                                    {
+                                        <option value="@template.Value" selected="@(template.Value == document.Model.TemplateId.ToString())">@template.Text</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-5">
+                                <button type="submit" class="btn btn-outline-secondary btn-sm"><i class="far fa-folder-open"></i> Open</button>
+                                <small class="text-muted ml-2">Saves this page, then opens the one picked.</small>
+                            </div>
+                        </div>
+                        <div class="form-group row">
+                            <div class="col-md-2"><label class="col-form-label" for="@(document.Prefix)-name">Name</label></div>
+                            <div class="col-md-5">
+                                <input id="@(document.Prefix)-name" name="@(document.Prefix).Name" value="@document.Model.Name" class="form-control" maxlength="@InvoiceTemplatesDefaults.NameLength" autocomplete="off" />
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <textarea name="@(document.Prefix).Html" class="form-control" rows="24" spellcheck="false" aria-label="@document.Title template"
+                                      style="font-family: SFMono-Regular, Consolas, monospace; font-size: 12px; white-space: pre; tab-size: 4;">@document.Model.Html</textarea>
+                        </div>
+                        <button type="submit" class="btn btn-outline-secondary btn-sm" formtarget="_blank"
+                                formaction="@Url.Action("Preview", new { document = document.Kind, pdf = false })"><i class="far fa-eye"></i> Preview HTML</button>
+                        <button type="submit" class="btn btn-outline-secondary btn-sm" formtarget="_blank"
+                                formaction="@Url.Action("Preview", new { document = document.Kind, pdf = true })"><i class="far fa-file-pdf"></i> Preview PDF</button>
+                        <button type="submit" class="btn btn-outline-secondary btn-sm"
+                                formaction="@Url.Action("SaveAsNew", new { document = document.Kind })"><i class="far fa-copy"></i> Save as a new template</button>
+                        <button type="submit" class="btn btn-outline-secondary btn-sm"
+                                formaction="@Url.Action("AddDefault", new { document = document.Kind })"><i class="fas fa-plus"></i> New from the default layout</button>
+                        <button type="submit" class="btn btn-outline-danger btn-sm float-right"
+                                formaction="@Url.Action("Delete", new { document = document.Kind })"
+                                onclick="return confirm('Delete this @title template? This page is saved first.');"><i class="far fa-trash-alt"></i> Delete</button>
+                    </div>
+                </div>
+            }
+
+            <div class="card card-default">
+                <div class="card-header"><h3 class="card-title">Logo and paper</h3></div>
+                <div class="card-body">
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label">Logo</label></div>
+                        <div class="col-md-9">
+                            <nop-editor asp-for="LogoPictureId" />
+                            <small class="form-text text-muted">For %Store.LogoDataUri%. Left empty, the logo from Settings &gt; PDF settings is used.</small>
+                        </div>
+                    </div>
+                    <p class="text-muted small mb-0">Paper size follows "Use Letter page size" in Settings &gt; PDF settings, with 0.5 inch margins.</p>
+                </div>
+            </div>
+
+            <div class="card card-default collapsed-card">
+                <div class="card-header">
+                    <h3 class="card-title">Tokens</h3>
+                    <div class="card-tools"><button type="button" class="btn btn-tool" data-card-widget="collapse"><i class="fas fa-plus"></i></button></div>
+                </div>
+                <div class="card-body">
+                    <p>
+                        nopCommerce's message template tokens work too: <code>%Store.*%</code>, <code>%Order.*%</code> (billing and shipping address,
+                        payment and shipping method, <code>%Order.CustomValues%</code>…) and, on a packing slip, <code>%Shipment.*%</code>.
+                        Show a part only when it applies with <code>%if (%Order.HasDiscount%) … endif%</code>.
+                    </p>
+                    <table class="table table-sm table-bordered">
+                        <thead><tr><th>Token</th><th>What it prints</th></tr></thead>
+                        <tbody>
+                            @foreach (var (token, description) in InvoiceTemplatesDefaults.Tokens)
+                            {
+                                <tr><td><code>@token</code></td><td>@description</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+</form>

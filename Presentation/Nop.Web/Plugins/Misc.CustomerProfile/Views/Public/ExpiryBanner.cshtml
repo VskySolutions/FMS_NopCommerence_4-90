@@ -1,0 +1,38 @@
+@model (string Key, DateTime Date)
+@{
+    const string P = CustomerProfileDefaults.LocalePrefix;
+}
+@{
+    // Only the removed notice can be closed here; closing it here or on the homepage hides both (same key as ExpiryBannerHome)
+    var dismissible = Model.Key == "TaxExemption.Banner.Removed";
+}
+@* Rendered inside the account navigation <ul>, so it has to be an <li> *@
+<li id="customer-profile-expiry-menu" class="customer-profile-expiry-notice"
+    style="position:relative;padding:10px @(dismissible ? "40px" : "10px") 10px 10px;margin-bottom:8px;background:#fff6e0;border:1px solid #f0c36d;list-style:none">
+    @string.Format(T(P + Model.Key).Text, Model.Date.ToShortDateString())
+    <a href="@Url.RouteUrl(CustomerProfileDefaults.RouteTaxExemption)">@T(P + "TaxExemption.Banner.Link")</a>
+    @if (dismissible)
+    {
+        <button type="button" aria-label="@T("Common.Close")"
+                style="position:absolute;top:4px;right:6px;padding:0 6px;background:none;border:0;color:inherit;font-size:20px;line-height:1.4;cursor:pointer">&times;</button>
+    }
+</li>
+@if (dismissible)
+{
+    <script>
+        (function () {
+            var notice = document.getElementById('customer-profile-expiry-menu');
+            var key = 'customerProfileExpiryDismissed:@(Model.Key):@Model.Date.ToString("yyyy-MM-dd")';
+            // Storage can be blocked: then the X still closes it, just not for good
+            var get = function () { try { return localStorage.getItem(key); } catch (e) { return null; } };
+            if (get()) {
+                notice.remove();
+                return;
+            }
+            notice.querySelector('button').addEventListener('click', function () {
+                notice.remove();
+                try { localStorage.setItem(key, '1'); } catch (e) { }
+            });
+        })();
+    </script>
+}

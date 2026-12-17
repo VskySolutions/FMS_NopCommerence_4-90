@@ -1,0 +1,48 @@
+@model BuilderIndexModel
+@using Nop.Core.Domain.Common
+@using Nop.Core.Http
+@inject CommonSettings commonSettings
+@{
+    Layout = "_ColumnsOne";
+    NopHtml.AddTitleParts(GuidedBuilderDefaults.IndexTitle);
+    NopHtml.AddMetaDescriptionParts(Model.MetaDescription);
+    if (Model.Preview)
+    {
+        NopHtml.AddHeadCustomParts("<meta name=\"robots\" content=\"noindex\" />");
+    }
+    NopHtml.AppendPageCssClassParts("html-guided-builders-page");
+}
+
+@section Breadcrumb
+{
+    <div class="breadcrumb">
+        <ul>
+            <li>
+                <a href="@Url.RouteUrl(NopRouteNames.General.HOMEPAGE)"><span>@T("Products.Breadcrumb.Top")</span></a>
+                <span class="delimiter">@commonSettings.BreadcrumbDelimiter</span>
+            </li>
+            <li><strong class="current-item">@GuidedBuilderDefaults.IndexTitle</strong></li>
+        </ul>
+    </div>
+}
+
+<div class="page guided-builders-page">
+    <div class="page-title">
+        <h1>@GuidedBuilderDefaults.IndexTitle</h1>
+    </div>
+    <div class="page-body">
+        @if (!string.IsNullOrEmpty(Model.Intro))
+        {
+            <p>@Model.Intro</p>
+        }
+
+        @if (Model.Cards.Count > 0)
+        {
+            <partial name="@(GuidedBuilderDefaults.ViewsPath + "/Public/_Cards.cshtml")" model="Model.Cards" />
+        }
+        else
+        {
+            <p>No builders are available right now. Call <a href="tel:@Model.ContactPhone">@Model.ContactPhone</a> and we'll help you pick parts.</p>
+        }
+    </div>
+</div>

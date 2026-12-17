@@ -1,0 +1,11 @@
+{
+  "Group": "Tax providers",
+  "FriendlyName": "TaxJar",
+  "SystemName": "Tax.TaxJar",
+  "Version": "2.14",
+  "SupportedVersions": [ "4.90" ],
+  "Author": "muddro1",
+  "DisplayOrder": 1,
+  "FileName": "Nop.Plugin.Tax.TaxJar.dll",
+  "Description": "Calculates US sales tax (US addresses only) with TaxJar at cart and checkout, and reports paid orders, refunds and deletions to TaxJar for its reports and AutoFile."
+}

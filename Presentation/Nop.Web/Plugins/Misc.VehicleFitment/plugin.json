@@ -1,0 +1,14 @@
+{
+  "Group": "Misc",
+  "FriendlyName": "Vehicle fitment",
+  "SystemName": "Misc.VehicleFitment",
+  "Version": "2.05",
+  "SupportedVersions": [ "4.90" ],
+  "Author": "Custom",
+  "DisplayOrder": 1,
+  "FileName": "Nop.Plugin.Misc.VehicleFitment.dll",
+  "Description": "Shoppers pick their vehicle once; category, search and other product lists then show only parts that fit it, with a show-all switch, and the product page says whether the part fits. Builds on nopCommerce's Filter levels (YMM) and adds a SKU fitment CSV with year ranges",
+  "LimitedToStores": [],
+  "LimitedToCustomerRoles": [],
+  "DependsOnSystemNames": []
+}

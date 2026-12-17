@@ -1,0 +1,40 @@
+@model PublicFile
+@* A product's only file, linked directly under the short description in place of the jump link and the list below. A text
+   link, not a button, so it doesn't compete with add to cart; 44px tall for a thumb. The theme sets a { color: inherit },
+   so every colour is explicit. *@
+@{
+    var type = Model.Extension.TrimStart('.').ToUpperInvariant();
+    var meta = type.Length == 0 ? Model.Size : $"{type}, {Model.Size}";
+}
+<style>
+    .pd-one { margin: 4px 0; text-align: left; } /* left: the theme centres text on phones */
+    .pd-one-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: .9375rem; color: var(--link, #1b5cb8); text-decoration: none; }
+    .pd-one-link:focus-visible { outline: 2px solid var(--link, #1b5cb8); outline-offset: 2px; }
+    .pd-one-link svg { flex: none; }
+    .pd-one-title { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+    .pd-one-link:hover .pd-one-title { text-decoration-thickness: 2px; }
+    .pd-one-meta { color: var(--ink-muted, #525d6e); white-space: nowrap; }
+    .pd-one-desc { margin: -8px 0 12px 22px; font-size: .875rem; color: var(--ink-muted, #525d6e); overflow-wrap: anywhere; } /* 22px: under the text, past the icon */
+    .pd-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+<div class="pd-one product-downloads">
+    <a class="pd-one-link" href="@Model.Url" target="@(Model.Opens ? "_blank" : null)" rel="@(Model.Opens ? "noopener" : null)">
+        @if (Model.Opens)
+        {
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.25 1.75H4a1 1 0 0 0-1 1v10.5a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V5.5z"/><path d="M9.25 1.75V5.5H13"/><path d="M5.75 8.75h4.5"/><path d="M5.75 11.25h4.5"/></svg>
+        }
+        else
+        {
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v8.25"/><path d="M4.25 6.75 8 10.5l3.75-3.75"/><path d="M2.75 13.75h10.5"/></svg>
+        }
+        <span><span class="pd-one-title">@Model.Title</span> <span class="pd-one-meta">@meta</span></span>
+        @if (Model.Opens)
+        {
+            <span class="pd-sr">(opens in a new tab)</span>
+        }
+    </a>
+    @if (Model.Description != null)
+    {
+        <p class="pd-one-desc">@Model.Description</p>
+    }
+</div>

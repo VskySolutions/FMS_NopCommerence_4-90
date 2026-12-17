@@ -1,0 +1,62 @@
+@model SectionImportReport
+@{
+    Layout = "_AdminLayout";
+    NopHtml.SetActiveMenuItemSystemName(ProductDownloadsDefaults.MenuSettings);
+    ViewBag.PageTitle = "Library sections import";
+    int Count(SectionOutcome outcome) => Model.Lines.Count(l => l.Outcome == outcome);
+    string Describe(SectionImportLine line) => line.Outcome switch
+    {
+        SectionOutcome.Updated => (line.Section.Length == 0 ? ProductDownloadsDefaults.NoSection : line.Section) + (line.Show ? ", shown" : ", hidden")
+                                  + (line.NewTitle != null ? ", titled \"" + line.NewTitle + "\"" : ""),
+        SectionOutcome.Unchanged => "Already set",
+        SectionOutcome.UnknownSection => $"Skipped: \"{line.Section}\" isn't in the section list",
+        SectionOutcome.SeveralFiles => "Skipped: several files have this title; set it on the file's page",
+        _ => "Skipped: no matching file"
+    };
+}
+
+<div class="content-header clearfix">
+    <h1 class="float-left">Library sections @(Model.DryRun ? "dry run" : "import") <small><a asp-action="Configure"><i class="fas fa-arrow-circle-left"></i> back</a></small></h1>
+</div>
+
+<section class="content">
+    <div class="container-fluid">
+        <div class="card card-default">
+            <div class="card-body">
+                @if (Model.Problem != null)
+                {
+                    <p class="text-danger">@Model.Problem</p>
+                }
+                <p>
+                    @Model.Lines.Count row(s): @Model.Lines.Count(l => l.FileId != null) matched a file,
+                    @Count(SectionOutcome.Updated) @(Model.DryRun ? "to update" : "updated"), @Count(SectionOutcome.Unchanged) already set,
+                    @Count(SectionOutcome.UnknownSection) unknown section (skipped),
+                    @(Count(SectionOutcome.NoFile) + Count(SectionOutcome.SeveralFiles)) no matching file (skipped).
+                    @if (Model.DryRun)
+                    {
+                        <strong>Nothing was changed.</strong>
+                    }
+                </p>
+                <table class="table table-sm table-bordered mb-0">
+                    <thead><tr><th>Line</th><th>Document</th><th>File</th><th>Result</th></tr></thead>
+                    <tbody>
+                        @foreach (var line in Model.Lines)
+                        {
+                            <tr class="@(line.Outcome is SectionOutcome.Updated or SectionOutcome.Unchanged ? "" : "table-warning")">
+                                <td>@line.Line</td>
+                                <td>@line.Title<br /><small class="text-muted">@line.OldName</small></td>
+                                <td>
+                                    @if (line.FileId != null)
+                                    {
+                                        <a asp-action="Edit" asp-route-id="@line.FileId">#@line.FileId</a>
+                                    }
+                                </td>
+                                <td>@Describe(line)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>

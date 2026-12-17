@@ -1,0 +1,125 @@
+@model HistoryModel
+@{
+    Layout = "_AdminLayout";
+    NopHtml.SetActiveMenuItemSystemName(StoreMcpDefaults.MenuHistory);
+    ViewBag.Title = "Store MCP change history";
+    const int Preview = 300;
+}
+<div class="content-header clearfix">
+    <h1 class="float-left">Store MCP change history@(Model.ProductName != null ? $": {Model.ProductName}" : "")</h1>
+    @if (Model.ProductId != null)
+    {
+        <div class="float-right"><a asp-action="History" class="btn btn-default">Show all products</a></div>
+    }
+</div>
+<section class="content">
+    <div class="container-fluid">
+        @if (Model.Conflict != null)
+        {
+            <div class="alert alert-warning">
+                <p><strong>Not restored yet.</strong> On @Model.Conflict.ProductName, @string.Join(", ", Model.Conflict.ChangedSince.Select(f => f.Replace('_', ' '))) changed again after change @Model.Conflict.RevisionId,
+                    in admin or by a later edit. Restoring now overwrites those later values with the ones from before change @Model.Conflict.RevisionId.</p>
+                <form method="post" asp-action="Restore" asp-route-id="@Model.Conflict.RevisionId" asp-route-page="@Model.Page" asp-route-productId="@Model.ProductId" class="d-inline">
+                    <input type="hidden" name="force" value="true" />
+                    <button type="submit" class="btn btn-warning">Restore anyway</button>
+                </form>
+                <a asp-action="History" asp-route-page="@Model.Page" asp-route-productId="@Model.ProductId" class="btn btn-default">Cancel</a>
+            </div>
+        }
+
+        <div class="card card-default">
+            <div class="card-body">
+                <p>Changes to product names, descriptions, SEO fields, prices and publishing, newest first, from anywhere: the Store MCP, admin, imports and other plugins
+                    (from version 2.07 on, prices and publishing from 2.08; changes made directly in the database aren't seen). Stock and category or
+                    manufacturer changes are listed only when made through the Store MCP. <strong>Restore</strong> puts back the values
+                    from before that change and is listed here as a new change, so it can be reversed too.
+                    Picture changes are in Customers, Activity log ("Edit a product"); a removed picture can't be brought back.</p>
+
+                @if (Model.Rows.Count == 0)
+                {
+                    <p>No changes yet.</p>
+                }
+                else
+                {
+                    <table class="table table-bordered table-sm">
+                        <thead><tr><th>#</th><th>When</th><th>Product</th><th>By</th><th>What changed</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var row in Model.Rows)
+                            {
+                                <tr>
+                                    <td>@row.Id</td>
+                                    <td style="white-space:nowrap">@row.When.ToString("g")</td>
+                                    <td>
+                                        @if (row.CanRestore)
+                                        {
+                                            <a href="@Url.Content($"~/Admin/Product/Edit/{row.ProductId}")">@row.ProductName</a>
+                                        }
+                                        else
+                                        {
+                                            @row.ProductName
+                                        }
+                                        @if (row.Sku != null)
+                                        {
+                                            <br /><small class="text-muted">@row.Sku</small>
+                                        }
+                                        <br /><a asp-action="History" asp-route-productId="@row.ProductId"><small>this product's history</small></a>
+                                    </td>
+                                    <td>@row.By</td>
+                                    <td>
+                                        @foreach (var change in row.Changes)
+                                        {
+                                            <div class="mb-2">
+                                                <strong>@change.Field.Replace('_', ' ')</strong>
+                                                @foreach (var (label, value) in new[] { ("Before", change.Before), ("After", change.After) })
+                                                {
+                                                    <div class="small" style="word-break:break-word">
+                                                        <span class="text-muted">@label:</span>
+                                                        @if (value == null)
+                                                        {
+                                                            <em class="text-muted">(empty)</em>
+                                                        }
+                                                        else if (value.Length <= Preview)
+                                                        {
+                                                            <code>@value</code>
+                                                        }
+                                                        else
+                                                        {
+                                                            @* Shown as text, never rendered: this is stored HTML *@
+                                                            <details><summary><code>@value[..Preview]…</code></summary><pre style="white-space:pre-wrap">@value</pre></details>
+                                                        }
+                                                    </div>
+                                                }
+                                            </div>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (row.CanRestore)
+                                        {
+                                            <form method="post" asp-action="Restore" asp-route-id="@row.Id" asp-route-page="@Model.Page" asp-route-productId="@Model.ProductId"
+                                                  onsubmit="return confirm('Put back the values from before change @row.Id?')">
+                                                <button type="submit" class="btn btn-sm btn-primary">Restore</button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+
+                    @if (Model.PageCount > 1)
+                    {
+                        <nav>
+                            <ul class="pagination">
+                                @for (var p = 1; p <= Model.PageCount; p++)
+                                {
+                                    <li class="page-item @(p == Model.Page ? "active" : "")"><a class="page-link" asp-action="History" asp-route-page="@p" asp-route-productId="@Model.ProductId">@p</a></li>
+                                }
+                            </ul>
+                        </nav>
+                    }
+                    <p class="text-muted">@Model.TotalCount change(s).</p>
+                }
+            </div>
+        </div>
+    </div>
+</section>

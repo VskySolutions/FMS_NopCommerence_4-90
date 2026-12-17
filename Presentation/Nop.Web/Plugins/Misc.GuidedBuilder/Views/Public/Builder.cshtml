@@ -1,0 +1,647 @@
+@model BuilderPageModel
+@using System.Globalization
+@using Nop.Plugin.Misc.GuidedBuilder.Logic
+@using Nop.Plugin.Misc.GuidedBuilder.Services
+@{
+    Layout = "_ColumnsOne";
+    NopHtml.AddTitleParts(Model.Builder.Title);
+    NopHtml.AddMetaDescriptionParts(Model.Builder.MetaDescription ?? Model.Definition.Intro ?? string.Empty);
+    if (!string.IsNullOrEmpty(Model.Query) || Model.Preview)
+    {
+        // Every answer combination is its own URL; only the start page should be indexed
+        NopHtml.AddHeadCustomParts("<meta name=\"robots\" content=\"noindex\" />");
+    }
+    NopHtml.AppendPageCssClassParts("html-guided-builder-page");
+
+    var state = Model.State;
+    var question = state.Pending;
+    var outcome = state.Outcome;
+    var keyQuery = Model.Preview ? $"?{GuidedBuilderDefaults.PreviewQuery}=1" : string.Empty;
+
+    string AnswerText(BuilderQuestion q) => state.Answers[q.Id].Length == 0
+        ? "None"
+        : string.Join(", ", state.Answers[q.Id].Select(v => q.Options.First(o => o.Value == v)).Select(o => o.Short ?? o.Label));
+}
+
+<style>
+    .guided-builder .gb-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 0; }
+    .guided-builder .gb-intro { max-width: 62ch; }
+    .guided-builder .gb-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .guided-builder .gb-preview { margin: 0 0 16px; padding: 8px 12px; border: 1px dashed #c8a23a; }
+    .guided-builder section { margin: 0 0 24px; }
+    .guided-builder h2 { margin: 0 0 6px; font-size: 22px; }
+    .guided-builder .gb-help { margin: 0 0 16px; max-width: 62ch; opacity: .8; }
+    .guided-builder .gb-answers h2 { font-size: 13px; letter-spacing: .1em; text-transform: uppercase; opacity: .7; }
+    .guided-builder .gb-answers ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+    .guided-builder .gb-answers li { padding: 3px 9px; border-radius: 3px; background: rgba(0, 0, 0, .06); font-size: 13px; }
+    .guided-builder .gb-opts { display: grid; gap: 10px; max-width: 640px; }
+    .guided-builder .gb-opt { display: grid; gap: 2px; padding: 12px 14px; border: 1.5px solid rgba(0, 0, 0, .2); border-radius: 5px; color: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+    .guided-builder .gb-opt:hover { border-color: currentColor; }
+    .guided-builder .gb-opt:focus-visible, .guided-builder button:focus-visible, .guided-builder input:focus-visible, .guided-builder select:focus-visible { outline: 3px solid #c8a23a; outline-offset: 2px; }
+    .guided-builder .gb-opt small { opacity: .75; font-size: 13px; }
+    .guided-builder .gb-opt input { margin: 0 8px 0 0; }
+    .guided-builder .gb-tag { justify-self: start; margin-top: 4px; padding: 1px 7px; border-radius: 3px; background: rgba(0, 0, 0, .08); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+    .guided-builder .gb-parts { margin: 0; padding: 0; list-style: none; text-align: left; }
+    .guided-builder .gb-parts li { display: grid; grid-template-columns: 64px 1fr auto; gap: 0 14px; align-items: start; padding: 12px 0; border-top: 1px solid rgba(0, 0, 0, .12); }
+    .guided-builder .gb-parts img { width: 64px; height: 64px; object-fit: contain; }
+    .guided-builder .gb-name { font-weight: 600; }
+    .guided-builder .gb-sku { font-family: ui-monospace, monospace; font-size: 13px; }
+    .guided-builder .gb-why, .guided-builder .gb-stock { font-size: 14px; opacity: .8; }
+    .guided-builder .gb-problem { font-size: 14px; color: #b00020; }
+    .guided-builder .gb-bikes { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-bottom: 12px; text-align: left; }
+    .guided-builder .gb-bikes label { font-weight: 600; }
+    .guided-builder .gb-bikes .gb-problem { flex-basis: 100%; }
+    .guided-builder .gb-pic { grid-row: 1 / span 2; }
+    @* The name and quantity share a row, so the box centers on the name line *@
+    .guided-builder .gb-name { grid-column: 2; align-self: center; }
+    .guided-builder .gb-end { grid-column: 3; grid-row: 1; display: flex; gap: 12px; align-items: center; }
+    .guided-builder .gb-info { grid-column: 2 / span 2; }
+    .guided-builder .gb-total { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid rgba(0, 0, 0, .12); text-align: right; }
+    .guided-builder .gb-note { margin: 14px 0 0; padding: 8px 12px; border-left: 3px solid #c8a23a; }
+    .guided-builder .gb-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; }
+    .guided-builder .gb-row a, .guided-builder .gb-status a { text-decoration: underline; }
+    @* The theme styles buttons and quantity boxes only under .overview, the product page's panel. Only its float and width are undone here, so the look stays the theme's *@
+    .guided-builder .gb-actions, .guided-builder .gb-qty { float: none; width: auto; margin: 0; }
+    .guided-builder .gb-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; margin-top: 16px; }
+    .guided-builder .fms-builder-estimate { display: flex; gap: 4px; align-items: stretch; }
+    .guided-builder .fms-builder-estimate select { height: auto; min-width: 200px; max-width: 280px; }
+    @* Only for themes without .fms-btn-secondary: a class rule always beats this, and it has no hover state, so nothing can change size *@
+    button:where(.gb-copy) { border: 1px solid currentColor; background: transparent; padding: 0 24px; font-size: 15px; text-transform: uppercase; }
+    .guided-builder .gb-copy[hidden] { display: none; }
+    .guided-builder .gb-status { min-height: 1.5em; margin: 10px 0 0; text-align: left; }
+    .guided-builder .gb-status p { margin: 0; }
+    .guided-builder dialog { max-width: min(400px, 90vw); padding: 24px; }
+    .guided-builder dialog h3 { margin: 0 0 16px; font-size: 16px; }
+    .guided-builder dialog label { display: block; margin-bottom: 12px; }
+    .guided-builder dialog input { display: block; width: 100%; box-sizing: border-box; }
+    @@media (max-width: 480px) {
+        .guided-builder .gb-parts li { grid-template-columns: 48px 1fr; }
+        .guided-builder .gb-parts img { width: 48px; height: 48px; }
+        .guided-builder .gb-info { grid-column: 2; }
+        .guided-builder .gb-end { grid-column: 2; grid-row: 3; margin-top: 6px; }
+        .guided-builder .gb-row button { width: 100%; }
+        @* Equal rows make every control the same height, whatever the theme's are *@
+        .guided-builder .gb-actions { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; }
+        .guided-builder .fms-builder-estimate { display: contents; }
+        .guided-builder .fms-builder-estimate select { max-width: none; }
+    }
+</style>
+
+<div class="page guided-builder">
+    <div class="page-title">
+        <h1>@Model.Builder.Title</h1>
+    </div>
+    <div class="page-body">
+        @if (Model.Preview && !Model.Builder.Published)
+        {
+            <p class="gb-preview">Preview. Customers can't open this builder until it's published.</p>
+        }
+
+        @if (state.Asked.Count == 0 && !string.IsNullOrEmpty(Model.Definition.Intro))
+        {
+            <p class="gb-intro">@Model.Definition.Intro</p>
+        }
+
+        @if (state.Asked.Count > 0)
+        {
+            <section class="gb-answers" aria-label="Your answers">
+                <h2>Your answers</h2>
+                <ul>
+                    @foreach (var asked in state.Asked)
+                    {
+                        <li>@AnswerText(asked)</li>
+                    }
+                    @if (outcome is { IsContact: false })
+                    {
+                        <li id="gb-bikes-chip" hidden="@(Model.Bikes == 1)">@Model.Bikes motorcycles</li>
+                    }
+                </ul>
+            </section>
+        }
+
+        @if (question != null)
+        {
+            <section class="gb-step">
+                <h2>@question.Text</h2>
+                @if (!string.IsNullOrEmpty(question.Help))
+                {
+                    <p class="gb-help">@question.Help</p>
+                }
+
+                @if (!question.Multi)
+                {
+                    <div class="gb-opts">
+                        @foreach (var option in question.Options)
+                        {
+                            var next = (Model.Query.Length > 0 ? Model.Query + "&" : string.Empty)
+                                + Uri.EscapeDataString(question.Id) + "=" + Uri.EscapeDataString(option.Value);
+                            <a class="gb-opt" href="@Model.UrlWith(next)">
+                                <b>@option.Label</b>
+                                @if (!string.IsNullOrEmpty(option.Sub))
+                                {
+                                    <small>@option.Sub</small>
+                                }
+                                @if (!string.IsNullOrEmpty(option.Tag))
+                                {
+                                    <span class="gb-tag">@option.Tag</span>
+                                }
+                            </a>
+                        }
+                    </div>
+                }
+                else
+                {
+                    @* A GET form drops the action's query string, so the earlier answers ride along as hidden fields *@
+                    <form method="get" action="@Url.RouteUrl(GuidedBuilderDefaults.RouteBuilder, new { key = Model.Builder.Key })">
+                        @if (Model.Preview)
+                        {
+                            <input type="hidden" name="@GuidedBuilderDefaults.PreviewQuery" value="1" />
+                        }
+                        @foreach (var asked in state.Asked)
+                        {
+                            <input type="hidden" name="@asked.Id" value="@string.Join(",", state.Answers[asked.Id])" />
+                        }
+                        @* Present even when nothing is ticked, so "none" counts as an answer *@
+                        <input type="hidden" name="@question.Id" value="" />
+                        <fieldset class="gb-opts">
+                            <legend class="gb-sr">@question.Text</legend>
+                            @foreach (var option in question.Options)
+                            {
+                                <label class="gb-opt">
+                                    <span><input type="checkbox" name="@question.Id" value="@option.Value" /><b>@option.Label</b></span>
+                                    @if (!string.IsNullOrEmpty(option.Sub))
+                                    {
+                                        <small>@option.Sub</small>
+                                    }
+                                    @if (!string.IsNullOrEmpty(option.Tag))
+                                    {
+                                        <span class="gb-tag">@option.Tag</span>
+                                    }
+                                </label>
+                            }
+                        </fieldset>
+                        <div class="gb-row">
+                            <button type="submit" class="button-1">Continue</button>
+                        </div>
+                    </form>
+                }
+
+                @if (Model.BackUrl != null)
+                {
+                    <div class="gb-row">
+                        <a href="@Model.BackUrl">Back</a>
+                        <a href="@Model.StartUrl">Start over</a>
+                    </div>
+                }
+            </section>
+        }
+        else if (outcome == null || outcome.IsContact)
+        {
+            @* No outcome only happens if a definition was edited outside the admin page, which validates every path *@
+            <section class="gb-result">
+                <h2>@(outcome?.Title ?? "Let's set this one up together")</h2>
+                @if (!string.IsNullOrEmpty(outcome?.Text))
+                {
+                    <p class="gb-help">@outcome.Text</p>
+                }
+                <p>
+                    Call us at <a href="tel:@Model.ContactPhone">@Model.ContactPhone</a> or email
+                    <a href="mailto:@Model.ContactEmail">@Model.ContactEmail</a> and we'll confirm the right parts.
+                </p>
+                <div class="gb-row">
+                    @if (Model.BackUrl != null)
+                    {
+                        <a href="@Model.BackUrl">Back</a>
+                    }
+                    <a href="@Model.StartUrl">Start over</a>
+                </div>
+            </section>
+        }
+        else
+        {
+            <section class="gb-result" id="gb-result" data-title="@Model.Builder.Title" data-lists-url="@Url.RouteUrl("EstimateMyLists")" data-add-url="@Url.RouteUrl("EstimateAddItem")"
+                     data-details-url="@Url.RouteUrl("EstimateDetails", new { id = 0 })">
+                <h2>@(outcome.Title ?? "Your parts list")</h2>
+                @if (!string.IsNullOrEmpty(outcome.Text))
+                {
+                    <p class="gb-help">@outcome.Text</p>
+                }
+
+                <form method="post" novalidate action="@(Url.RouteUrl(GuidedBuilderDefaults.RouteAddToCart, new { key = Model.Builder.Key }) + keyQuery)">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="answers" value="@Model.Query" />
+                    @foreach (var line in Model.Lines)
+                    {
+                        <input type="hidden" name="skus" value="@line.Part.Sku.Trim()" />
+                    }
+
+                    <div class="gb-bikes">
+                        <label for="gb-bikes">Number of motorcycles</label>
+                        <div class="overview gb-qty">
+                            <div class="add-to-cart-panel">
+                                <input class="qty-input" type="text" id="gb-bikes" name="@GuidedBuilderDefaults.BikesQuery" value="@Model.Bikes" inputmode="numeric" pattern="[0-9]*" />
+                            </div>
+                        </div>
+                        <small>Changing this resets the quantities below.</small>
+                        <div class="gb-problem" id="gb-bikes-error" role="alert" hidden>Enter a number from 1 to @BuilderEngine.MaxBikes.</div>
+                    </div>
+
+                    <ul class="gb-parts">
+                        @foreach (var line in Model.Lines)
+                        {
+                            var label = Nop.Plugin.Misc.GuidedBuilder.Services.BuilderCartService.Label(line);
+                            <li data-sku="@line.Part.Sku" data-name="@label" data-product-id="@line.Product?.Id" data-base-qty="@line.Part.Qty"
+                                data-attributes="@System.Text.Json.JsonSerializer.Serialize(line.AttributeFields)"
+                                data-problem="@Nop.Plugin.Misc.GuidedBuilder.Services.BuilderCartService.Problem(line)">
+                                <div class="gb-pic">
+                                    @if (line.PictureUrl != null)
+                                    {
+                                        <img src="@line.PictureUrl" alt="" loading="lazy" />
+                                    }
+                                </div>
+                                <div class="gb-name">
+                                    @if (line.Url != null)
+                                    {
+                                        <a href="@line.Url">@label</a>
+                                    }
+                                    else
+                                    {
+                                        @label
+                                    }
+                                </div>
+                                <div class="gb-info">
+                                    @* Without a product the heading is already the SKU *@
+                                    @if (line.Product != null)
+                                    {
+                                        <div class="gb-sku">@line.Part.Sku</div>
+                                    }
+                                    @if (!string.IsNullOrEmpty(line.Part.Why))
+                                    {
+                                        <div class="gb-why">@line.Part.Why</div>
+                                    }
+                                    @if (!string.IsNullOrEmpty(line.StockMessage))
+                                    {
+                                        <div class="gb-stock">@line.StockMessage</div>
+                                    }
+                                    @foreach (var choice in line.Choices)
+                                    {
+                                        <label class="gb-choice">
+                                            <span>@choice.Label@(choice.Required ? " *" : "")</span>
+                                            <select name="@choice.Field">
+                                                @if (!choice.Required)
+                                                {
+                                                    <option value="@PartChoice.NoneValue">None</option>
+                                                }
+                                                else if (choice.Selected == null)
+                                                {
+                                                    <option value="">Choose</option>
+                                                }
+                                                @foreach (var value in choice.Values)
+                                                {
+                                                    <option value="@value.Id" selected="@(value.Id == choice.Selected)">@value.Name</option>
+                                                }
+                                            </select>
+                                        </label>
+                                    }
+                                    <div class="gb-problem gb-cap" hidden="@(line.Part.Qty * Model.Bikes <= BuilderEngine.MaxQuantity)">Limited to @BuilderEngine.MaxQuantity on one line.</div>
+                                    @if (line.Product == null)
+                                    {
+                                        <div class="gb-problem">This item isn't available online right now. Call @Model.ContactPhone to order it.</div>
+                                    }
+                                    else if (line.OptionProblems.Count == 0 && line.Unpicked.Any())
+                                    {
+                                        <div class="gb-problem">Choose @string.Join(" and ", line.Unpicked.Select(c => c.Label)) to add this item.</div>
+                                    }
+                                    else if (!line.CanAdd)
+                                    {
+                                        <div class="gb-problem">This item has options to choose. <a href="@line.Url">Open the product page</a> to add it.</div>
+                                    }
+                                </div>
+                                <div class="gb-end">
+                                    @if (line.Price != null)
+                                    {
+                                        <span class="gb-price">@line.Price</span>
+                                    }
+                                    @* On every line, buyable online or not: customers phone in or PO the rest, and quantities are matched to parts by position *@
+                                    <div class="overview gb-qty">
+                                        <div class="add-to-cart-panel">
+                                            <input class="qty-input" type="text" name="qty" value="@line.Quantity" inputmode="numeric" pattern="[0-9]*"
+                                                   aria-label="Quantity of @label" data-price="@(line.UnitPrice?.ToString(CultureInfo.InvariantCulture))" />
+                                        </div>
+                                    </div>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+
+                    @if (Model.Total != null)
+                    {
+                        <p class="gb-total">Parts total, before shipping and tax: <strong id="gb-total">@Model.Total</strong></p>
+                    }
+
+                    @if (!string.IsNullOrEmpty(outcome.Note))
+                    {
+                        <p class="gb-note">@outcome.Note</p>
+                    }
+
+                    <div class="gb-actions overview" id="gb-actions">
+                        <button type="submit" class="button-1 add-to-cart-button">Add all to cart</button>
+                        @if (Model.EstimatePicker)
+                        {
+                            <div class="fms-builder-estimate">
+                                <button type="button" class="button-1 add-to-cart-button" id="gb-add-estimate">Add to estimate</button>
+                                <label class="gb-sr" for="gb-estimate">Estimate</label>
+                                <select id="gb-estimate">
+                                    <option value="0">+ Add to New Estimate</option>
+                                </select>
+                            </div>
+                        }
+                        else if (Model.ShowEstimate)
+                        {
+                            <div class="fms-builder-estimate">
+                                <button type="submit" class="button-1 add-to-cart-button"
+                                        formaction="@(Url.RouteUrl(GuidedBuilderDefaults.RouteEstimate, new { key = Model.Builder.Key }) + keyQuery)">
+                                    Add to estimate
+                                </button>
+                            </div>
+                        }
+                        <button type="button" class="fms-btn-secondary gb-copy" id="gb-copy" hidden>Copy parts list</button>
+                    </div>
+                    <div class="gb-status" role="status">
+                        <span id="gb-copied"></span>
+                        <div id="gb-estimate-status"></div>
+                        @if (Model.Status != null)
+                        {
+                            @if (Model.Status.Message != null)
+                            {
+                                <p class="gb-server-status">@Model.Status.Message <a href="@Model.Status.LinkUrl">@Model.Status.LinkText</a></p>
+                            }
+                            @foreach (var warning in Model.Status.Warnings)
+                            {
+                                <p class="gb-problem gb-server-status">@warning</p>
+                            }
+                        }
+                    </div>
+                    <div class="gb-row">
+                        @if (Model.BackUrl != null)
+                        {
+                            <a href="@Model.BackUrl">Back</a>
+                        }
+                        <a href="@Model.StartUrl">Start over</a>
+                    </div>
+                </form>
+
+                @if (Model.EstimatePicker)
+                {
+                    @* Its own form so Enter and "required" work here without touching the parts form *@
+                    <dialog id="gb-new-estimate">
+                        <form method="dialog" id="gb-new-estimate-form">
+                            <h3>New Estimate</h3>
+                            <label>Estimate Name *
+                                <input type="text" id="gb-new-name-input" placeholder="Enter estimate name" required maxlength="500" />
+                            </label>
+                            <label>Description
+                                <input type="text" id="gb-new-desc-input" placeholder="Optional" maxlength="4000" />
+                            </label>
+                            <div class="gb-actions overview">
+                                <button type="submit" class="button-1 add-to-cart-button">Create &amp; Add</button>
+                                <button type="button" class="fms-btn-secondary gb-copy" id="gb-new-cancel">Cancel</button>
+                            </div>
+                        </form>
+                    </dialog>
+                }
+            </section>
+
+            <script asp-location="Footer">
+                (function () {
+                    var root = document.getElementById('gb-result');
+                    var total = document.getElementById('gb-total');
+                    var lines = Array.prototype.slice.call(root.querySelectorAll('.gb-parts li'));
+                    var quantity = function (li) { return Math.max(0, parseInt(li.querySelector('input[name=qty]').value, 10) || 0); };
+
+                    var bikes = document.getElementById('gb-bikes');
+                    var bikesError = document.getElementById('gb-bikes-error');
+                    var bikesChip = document.getElementById('gb-bikes-chip');
+                    var bikesCount = function () {
+                        var text = bikes.value.trim();
+                        return /^[0-9]+$/.test(text) && text >= 1 && text <= @BuilderEngine.MaxBikes ? parseInt(text, 10) : 0;
+                    };
+                    var lastBikes = bikesCount();
+
+                    // Sets every line, not only the ones still at their default, as the note under the box says
+                    bikes.addEventListener('input', function () {
+                        var count = bikesCount();
+                        bikesError.hidden = count > 0 || bikes.value.trim() === '';
+                        if (!count) return;
+
+                        lastBikes = count;
+                        lines.forEach(function (li) {
+                            var wanted = parseInt(li.dataset.baseQty, 10) * count;
+                            li.querySelector('input[name=qty]').value = Math.min(wanted, @BuilderEngine.MaxQuantity);
+                            li.querySelector('.gb-cap').hidden = wanted <= @BuilderEngine.MaxQuantity;
+                        });
+
+                        var url = new URL(window.location.href);
+                        if (count > 1) url.searchParams.set('@GuidedBuilderDefaults.BikesQuery', count);
+                        else url.searchParams.delete('@GuidedBuilderDefaults.BikesQuery');
+                        history.replaceState(null, '', url);
+
+                        if (bikesChip) {
+                            bikesChip.textContent = count + ' motorcycles';
+                            bikesChip.hidden = count === 1;
+                        }
+                    });
+                    bikes.addEventListener('change', function () {
+                        if (bikes.value.trim() === '') bikes.value = lastBikes;
+                    });
+                    // Enter here would otherwise press Add all to cart, the form's first button
+                    bikes.addEventListener('keydown', function (e) {
+                        if (e.key === 'Enter') e.preventDefault();
+                    });
+                    // An option can change the price, picture, stock and which other options apply, so the server redraws the page
+                    root.querySelectorAll('.gb-choice select').forEach(function (select) {
+                        select.addEventListener('change', function () {
+                            var url = new URL(window.location.href);
+                            if (select.value) url.searchParams.set(select.name, select.value);
+                            else url.searchParams.delete(select.name);
+                            url.hash = 'gb-result';
+                            window.location.replace(url);
+                        });
+                    });
+                    root.addEventListener('input', function (e) {
+                        var li = e.target.closest('.gb-parts li');
+                        if (li) li.querySelector('.gb-cap').hidden = true;
+                    });
+
+                    var quantitiesValid = function () {
+                        var message = document.getElementById('gb-estimate-status');
+                        message.textContent = '';
+                        if (!bikesCount()) {
+                            bikesError.hidden = false;
+                            bikes.focus();
+                            return false;
+                        }
+
+                        var bad = lines.filter(function (li) {
+                            var box = li.querySelector('input.qty-input');
+                            return (!/^[0-9]+$/.test(box.value.trim()) || box.value < 1 || box.value > @BuilderEngine.MaxQuantity);
+                        })[0];
+                        if (!bad) return true;
+
+                        var problem = document.createElement('p');
+                        problem.className = 'gb-problem';
+                        problem.textContent = 'Enter a quantity from 1 to @BuilderEngine.MaxQuantity for ' + bad.dataset.name + '.';
+                        message.appendChild(problem);
+                        bad.querySelector('input.qty-input').focus();
+                        return false;
+                    };
+                    root.querySelector('form').addEventListener('submit', function (e) {
+                        if (!quantitiesValid()) e.preventDefault();
+                    });
+
+                    // The page shows nopCommerce's own total; this only follows quantity changes
+                    var format;
+                    try { format = new Intl.NumberFormat(document.documentElement.lang || undefined, { style: 'currency', currency: '@Model.CurrencyCode' }).format; }
+                    catch (e) { format = null; }
+                    root.addEventListener('input', function () {
+                        if (!total || !format) return;
+                        var sum = 0;
+                        lines.forEach(function (li) {
+                            var price = parseFloat(li.querySelector('input[name=qty]').dataset.price);
+                            if (!isNaN(price)) sum += price * quantity(li);
+                        });
+                        total.textContent = format(sum);
+                    });
+
+                    // Estimate Builder's own endpoints, so its rules apply: the picker's list, then one add per line
+                    var picker = document.getElementById('gb-estimate');
+                    var addEstimate = document.getElementById('gb-add-estimate');
+                    if (picker && addEstimate) {
+                        var dialog = document.getElementById('gb-new-estimate');
+                        var status = document.getElementById('gb-estimate-status');
+                        var token = root.querySelector('input[name=__RequestVerificationToken]').value;
+
+                        var addOption = function (id, name) {
+                            var option = document.createElement('option');
+                            option.value = id;
+                            option.textContent = name;
+                            picker.insertBefore(option, picker.querySelector('option[value="0"]'));
+                            return option;
+                        };
+
+                        // Without the list a new estimate still works, so a failure here only leaves that one option
+                        fetch(root.dataset.listsUrl, { headers: { 'Accept': 'application/json' } })
+                            .then(function (r) { return r.json(); })
+                            .then(function (estimates) {
+                                estimates.forEach(function (e) { addOption(e.id, e.name); });
+                                picker.selectedIndex = 0;
+                            })
+                            .catch(function () { });
+
+                        var addLine = function (li, estimateId, newName, newDescription) {
+                            var body = new FormData();
+                            body.set('productId', li.dataset.productId);
+                            body.set('estimateListId', estimateId);
+                            body.set('quantity', quantity(li));
+                            if (!estimateId) {
+                                body.set('newEstimateName', newName);
+                                body.set('newEstimateDescription', newDescription);
+                            }
+                            var fields = JSON.parse(li.dataset.attributes);
+                            Object.keys(fields).forEach(function (field) { body.set(field, fields[field]); });
+
+                            return fetch(root.dataset.addUrl, { method: 'POST', headers: { 'RequestVerificationToken': token }, body: body })
+                                .then(function (r) { return r.json(); })
+                                .catch(function () { return { success: false, message: 'Something went wrong. Please try again.' }; });
+                        };
+
+                        var showResult = function (added, estimateId, estimateName, problems) {
+                            status.textContent = '';
+                            document.querySelectorAll('.gb-server-status').forEach(function (p) { p.remove(); });
+                            if (added > 0) {
+                                var message = document.createElement('p');
+                                message.textContent = 'Added ' + added + ' item' + (added === 1 ? '' : 's') + ' to ' + estimateName + '. ';
+                                var link = document.createElement('a');
+                                link.href = root.dataset.detailsUrl.replace(/0$/, estimateId);
+                                link.textContent = 'Open estimate';
+                                message.appendChild(link);
+                                status.appendChild(message);
+                            }
+                            problems.forEach(function (text) {
+                                var problem = document.createElement('p');
+                                problem.className = 'gb-problem';
+                                problem.textContent = text;
+                                status.appendChild(problem);
+                            });
+                        };
+
+                        var addAll = function (estimateId, estimateName, newDescription) {
+                            var pending = lines.filter(function (li) { return quantity(li) > 0; });
+                            var problems = [];
+                            var added = 0;
+                            var isNew = !estimateId;
+                            addEstimate.disabled = true;
+
+                            // One at a time: the first line that succeeds creates a new estimate, and the rest go on it
+                            var next = function (index) {
+                                if (index === pending.length) return Promise.resolve();
+                                var li = pending[index];
+                                if (li.dataset.problem) {
+                                    problems.push(li.dataset.problem);
+                                    return next(index + 1);
+                                }
+                                return addLine(li, estimateId, estimateName, newDescription).then(function (result) {
+                                    if (result.success) {
+                                        estimateId = result.estimateId;
+                                        added += quantity(li);
+                                    } else {
+                                        problems.push(li.dataset.name + ': ' + result.message);
+                                    }
+                                    return next(index + 1);
+                                });
+                            };
+
+                            next(0).then(function () {
+                                addEstimate.disabled = false;
+                                if (pending.length === 0) problems.push('Set a quantity on at least one part.');
+                                showResult(added, estimateId, estimateName, problems);
+                                if (added > 0 && isNew) addOption(estimateId, estimateName).selected = true;
+                            });
+                        };
+
+                        addEstimate.addEventListener('click', function () {
+                            if (!quantitiesValid()) return;
+                            if (picker.value === '0') {
+                                var count = bikesCount();
+                                document.getElementById('gb-new-name-input').value = root.dataset.title + (count > 1 ? ' (' + count + ' bikes)' : '');
+                                dialog.showModal();
+                                return;
+                            }
+                            addAll(parseInt(picker.value, 10), picker.options[picker.selectedIndex].textContent, '');
+                        });
+                        document.getElementById('gb-new-cancel').addEventListener('click', function () {
+                            dialog.close();
+                            picker.selectedIndex = 0;
+                        });
+                        document.getElementById('gb-new-estimate-form').addEventListener('submit', function () {
+                            addAll(0, document.getElementById('gb-new-name-input').value.trim(), document.getElementById('gb-new-desc-input').value.trim());
+                        });
+                    }
+
+                    var copy = document.getElementById('gb-copy');
+                    var copied = document.getElementById('gb-copied');
+                    if (!navigator.clipboard) return;
+                    copy.hidden = false;
+                    copy.addEventListener('click', function () {
+                        var text = lines.filter(function (li) { return quantity(li) > 0; }).map(function (li) {
+                            return quantity(li) + ' x ' + (li.dataset.sku && li.dataset.sku !== li.dataset.name ? li.dataset.sku + '  ' : '') + li.dataset.name;
+                        }).join('\n');
+                        navigator.clipboard.writeText(text).then(
+                            function () { copied.textContent = 'Copied.'; },
+                            function () { copied.textContent = 'Copy was blocked. Select the list above instead.'; });
+                    });
+                })();
+            </script>
+        }
+    </div>
+</div>

@@ -1,0 +1,152 @@
+@model BuilderListModel
+@{
+    Layout = "_AdminLayout";
+    NopHtml.SetActiveMenuItemSystemName(GuidedBuilderDefaults.MenuBuilders);
+    ViewBag.PageTitle = "Guided builders";
+}
+
+<div class="content-header clearfix">
+    <h1 class="float-left">Guided builders</h1>
+    <div class="float-right">
+        <a asp-action="Edit" asp-route-id="0" class="btn btn-primary"><i class="fas fa-plus-square"></i> Add new</a>
+    </div>
+</div>
+
+<section class="content">
+    <div class="container-fluid">
+        <div class="card card-default">
+            <div class="card-body">
+                @if (!Model.Builders.Any())
+                {
+                    <p class="text-muted mb-0">No builders yet.</p>
+                }
+                else
+                {
+                    <table class="table table-sm table-bordered table-hover table-striped mb-0">
+                        <thead>
+                            <tr>
+                                <th>Title</th>
+                                <th>Page</th>
+                                <th class="text-center">Published</th>
+                                <th>Updated</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var builder in Model.Builders)
+                            {
+                                var url = Url.RouteUrl(GuidedBuilderDefaults.RouteBuilder, new { key = builder.Key });
+                                <tr>
+                                    <td><a asp-action="Edit" asp-route-id="@builder.Id">@builder.Title</a></td>
+                                    <td><a href="@(builder.Published ? url : url + "?" + GuidedBuilderDefaults.PreviewQuery + "=1")" target="_blank">@url</a></td>
+                                    <td class="text-center">@if (builder.Published) { <i class="fas fa-check true-icon"></i> } else { <i class="fas fa-times false-icon"></i> }</td>
+                                    <td>@builder.UpdatedOn.ToString("g")</td>
+                                    <td class="text-right">
+                                        <a asp-action="Export" asp-route-id="@builder.Id" class="btn btn-sm btn-default"><i class="fas fa-download"></i> Export</a>
+                                        <form asp-action="Delete" asp-route-id="@builder.Id" method="post" class="d-inline"
+                                              onsubmit="return window.confirm('Delete this builder? This can\'t be undone.');">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="far fa-trash-alt"></i> Delete</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+
+        <form asp-action="Import" method="post" enctype="multipart/form-data">
+            <div class="card card-default">
+                <div class="card-header"><h3 class="card-title">Import builder files</h3></div>
+                <div class="card-body">
+                    <p>
+                        One builder per <code>.json</code> file, in the format Export gives (see <code>GuidedBuilder/builder-format.md</code> in the plugins repository,
+                        written to hand to Claude Desktop). A new key adds an unpublished builder. A key that already exists replaces that builder's title,
+                        description and definition (and sort order, if the file has one), and keeps whether it's published. Files with a problem aren't imported, and the reasons are shown.
+                    </p>
+                    <div class="form-inline">
+                        <input type="file" name="files" accept=".json,application/json" multiple class="form-control-file mr-2" />
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-upload"></i> Import</button>
+                    </div>
+                </div>
+            </div>
+        </form>
+
+        <form asp-action="Settings" method="post">
+            <div class="card card-default">
+                <div class="card-header"><h3 class="card-title">Settings</h3></div>
+                <div class="card-body">
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="Enabled">Builders on</label></div>
+                        <div class="col-md-9">
+                            <input type="checkbox" asp-for="Enabled" class="mt-2" />
+                            <small class="form-text text-muted">Off: every builder page is a 404 and the promo boxes are hidden. Admin previews still work.</small>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="ContactPhone">Contact phone</label></div>
+                        <div class="col-md-9">
+                            <input asp-for="ContactPhone" class="form-control" />
+                            <small class="form-text text-muted">Shown on "contact us" results and when a part can't be ordered online.</small>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="ContactEmail">Contact email</label></div>
+                        <div class="col-md-9"><input asp-for="ContactEmail" class="form-control" /></div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="ShowEstimateButton">"Add to estimate" button</label></div>
+                        <div class="col-md-9">
+                            <input type="checkbox" asp-for="ShowEstimateButton" class="mt-2" />
+                            <small class="form-text text-muted">
+                                Adds the result's parts to an estimate the customer picks in Estimate Builder. Guests are asked to log in first.
+                                @(Model.EstimateBuilderInstalled ? "Estimate Builder is installed." : "Estimate Builder isn't installed, so the button is hidden.")
+                            </small>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="IndexIntro">/builders intro</label></div>
+                        <div class="col-md-9"><textarea asp-for="IndexIntro" class="form-control" rows="2"></textarea></div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="IndexMetaDescription">/builders meta description</label></div>
+                        <div class="col-md-9"><textarea asp-for="IndexMetaDescription" class="form-control" rows="2"></textarea></div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="ShowListWidget">List widget, show cards</label></div>
+                        <div class="col-md-9">
+                            <input type="checkbox" asp-for="ShowListWidget" class="mt-2" />
+                            <small class="form-text text-muted">Off hides the builder cards wherever the list widget is placed (the theme's homepage "Parts Builders" section and any extra zones below). Builder pages, promos and links stay on.</small>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="ListMaxCards">List widget, most cards</label></div>
+                        <div class="col-md-9">
+                            <input asp-for="ListMaxCards" type="number" min="1" class="form-control" style="max-width: 120px;" />
+                            <small class="form-text text-muted">A "See all builders" link shows when there are more builders than this.</small>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="ListZones">List widget, extra zones</label></div>
+                        <div class="col-md-9">
+                            <input asp-for="ListZones" class="form-control" />
+                            <small class="form-text text-muted">
+                                The widget is always in <code>@GuidedBuilderDefaults.ListWidgetZone</code> for the theme to place. To show it elsewhere,
+                                list stock zones with commas, like <code>home_page_top, home_page_bottom</code>.
+                            </small>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="ShowInMenu">Add "@GuidedBuilderDefaults.IndexTitle" to the top menu</label></div>
+                        <div class="col-md-9">
+                            <input type="checkbox" asp-for="ShowInMenu" class="mt-2" />
+                            <small class="form-text text-muted">For themes that don't link to /builders themselves. Adds a normal item to the main menu; unticking removes it.</small>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary"><i class="far fa-save"></i> Save settings</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</section>

@@ -1,0 +1,62 @@
+@using System.IO
+@using System.Text.Encodings.Web
+@inject Nop.Services.Cms.IWidgetPluginManager widgetPluginManager
+@inject Nop.Services.Configuration.ISettingService settingService
+@{
+    //Guided Builder (/builders): link to it only when the widget is active (Local plugins) and its Enabled setting is on
+    var hasBuilders = await widgetPluginManager.IsPluginActiveAsync("Misc.GuidedBuilder")
+        && await settingService.GetSettingByKeyAsync("guidedbuildersettings.enabled", true);
+    string fitmentLink;
+    using (var writer = new StringWriter())
+    {
+        (await Component.InvokeAsync(typeof(WidgetViewComponent), new { widgetZone = "fms_header_fitment_link" })).WriteTo(writer, HtmlEncoder.Default);
+        fitmentLink = writer.ToString();
+    }
+}
+<header class="header fms-header">
+    <a class="skip" href="#main">@T("Header.SkipNavigation.Text")</a>
+    @await Component.InvokeAsync(typeof(WidgetViewComponent), new { widgetZone = PublicWidgetZones.HeaderBefore })
+    <div class="fms-utility">
+        <div class="fms-wrap fms-utility__inner">
+            <ul class="fms-utility__links">
+                @* A fitment plugin can replace this link by rendering an <li> into the "fms_header_fitment_link" zone *@
+                @if (string.IsNullOrWhiteSpace(fitmentLink))
+                {
+                    <li><a href="@Url.RouteUrl(NopRouteNames.Standard.PRODUCT_SEARCH_BY_FILTER_LEVEL_VALUES)">Shop by motorcycle</a></li>
+                }
+                else
+                {
+                    @Html.Raw(fitmentLink)
+                }
+                @if (hasBuilders)
+                {
+                    <li><a href="/builders">Parts builders</a></li>
+                }
+                <li><a href="@Url.RouteUrl(NopRouteNames.General.CONTACT_US)">Contact</a></li>
+            </ul>
+            <div class="header-selectors-wrapper fms-utility__selectors">
+                @await Component.InvokeAsync(typeof(TaxTypeSelectorViewComponent))
+                @await Component.InvokeAsync(typeof(CurrencySelectorViewComponent))
+                @await Component.InvokeAsync(typeof(LanguageSelectorViewComponent))
+                @await Component.InvokeAsync(typeof(WidgetViewComponent), new { widgetZone = PublicWidgetZones.HeaderSelectors })
+            </div>
+        </div>
+    </div>
+    @await Component.InvokeAsync(typeof(WidgetViewComponent), new { widgetZone = PublicWidgetZones.HeaderMiddle })
+    <div class="fms-masthead">
+        <div class="fms-wrap fms-masthead__inner">
+            <div class="header-logo fms-logo">
+                @await Component.InvokeAsync(typeof(LogoViewComponent))
+            </div>
+            <div role="search" class="search-box store-search-box fms-search">
+                @await Component.InvokeAsync(typeof(SearchBoxViewComponent))
+            </div>
+            <div class="header-upper fms-actions">
+                @* "My Estimates" comes from the My Estimates plugin through the header links widget zone *@
+                @await Component.InvokeAsync(typeof(HeaderLinksViewComponent))
+                @await Component.InvokeAsync(typeof(FlyoutShoppingCartViewComponent))
+            </div>
+        </div>
+    </div>
+    @await Component.InvokeAsync(typeof(WidgetViewComponent), new { widgetZone = PublicWidgetZones.HeaderAfter })
+</header>

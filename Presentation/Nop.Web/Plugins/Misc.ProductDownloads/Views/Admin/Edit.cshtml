@@ -1,0 +1,150 @@
+@model FileEditModel
+@{
+    Layout = "_AdminLayout";
+    NopHtml.SetActiveMenuItemSystemName(ProductDownloadsDefaults.MenuFiles);
+    ViewBag.PageTitle = Model.File.Title;
+    var url = Url.RouteUrl(ProductDownloadsDefaults.RouteFile, new { id = Model.File.Id });
+    var disabled = Model.CanEdit ? null : "disabled";
+}
+
+<div class="content-header clearfix">
+    <h1 class="float-left">@Model.File.Title <small><a asp-action="Files"><i class="fas fa-arrow-circle-left"></i> back to files</a></small></h1>
+</div>
+
+<section class="content">
+    <div class="container-fluid">
+        <div class="card card-default">
+            <div class="card-header"><h3 class="card-title">File</h3></div>
+            <div class="card-body">
+                <p>
+                    <a href="@url" target="_blank" rel="noopener">@Model.File.FileName</a>
+                    &middot; @FileRules.FormatSize(Model.File.SizeBytes) &middot; @Model.File.ContentType
+                    @if (Model.File.LegacySource != null)
+                    {
+                        <br /><small class="text-muted">Imported from the old store's <code>@Model.File.LegacySource</code></small>
+                    }
+                </p>
+                <form asp-action="Edit" asp-route-id="@Model.File.Id" method="post">
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="title">Title</label></div>
+                        <div class="col-md-9"><input id="title" name="title" value="@Model.File.Title" class="form-control" maxlength="@ProductDownloadsDefaults.TitleMaxLength" disabled="@disabled" /></div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="fileName">Download name</label></div>
+                        <div class="col-md-9">
+                            <input id="fileName" name="fileName" value="@Model.File.FileName" class="form-control" maxlength="@ProductDownloadsDefaults.FileNameMaxLength" disabled="@disabled" />
+                            <small class="form-text text-muted">What the customer's browser saves it as, exactly as typed.</small>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="description">Description</label></div>
+                        <div class="col-md-9">
+                            <input id="description" name="description" value="@Model.File.Description" class="form-control" maxlength="@ProductDownloadsDefaults.DescriptionMaxLength" disabled="@disabled" />
+                            <small class="form-text text-muted">Optional. One line under the title on the product page, e.g. "Load with SoundOff Signal's configuration software".</small>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="section">Library section</label></div>
+                        <div class="col-md-9">
+                            <select id="section" name="section" class="form-control" disabled="@disabled">
+                                <option value="">@ProductDownloadsDefaults.NoSection</option>
+                                @foreach (var name in Model.Sections)
+                                {
+                                    <option selected="@(name.Equals(Model.File.Section, StringComparison.OrdinalIgnoreCase))">@name</option>
+                                }
+                                @if (Model.File.Section != null && Library.FindSection(Model.Sections, Model.File.Section) == null)
+                                {
+                                    @* Dropped from the list in Settings: kept until changed, but off the library page *@
+                                    <option selected>@Model.File.Section</option>
+                                }
+                            </select>
+                            <small class="form-text text-muted">Where it sits on the @("/" + ProductDownloadsDefaults.LibraryPath) page. Sections are set in Settings &amp; import. No section keeps it off that page.</small>
+                        </div>
+                    </div>
+                    <div class="form-group row">
+                        <div class="col-md-3"><label class="col-form-label" for="showInLibrary">Show in library</label></div>
+                        <div class="col-md-9">
+                            <input id="showInLibrary" type="checkbox" name="showInLibrary" value="true" checked="@Model.File.ShowInLibrary" disabled="@disabled" />
+                        </div>
+                    </div>
+                    @if (Model.CanEdit)
+                    {
+                        <button type="submit" class="btn btn-primary"><i class="far fa-save"></i> Save</button>
+                    }
+                </form>
+
+                @if (Model.CanEdit)
+                {
+                    <hr />
+                    <form asp-action="Replace" asp-route-id="@Model.File.Id" method="post" enctype="multipart/form-data" class="form-inline">
+                        <label for="replace-file" class="mr-2">Replace with a new version</label>
+                        <input id="replace-file" type="file" name="file" class="form-control-file mr-2" style="width: auto" required />
+                        <button type="submit" class="btn btn-default"><i class="fas fa-sync"></i> Replace</button>
+                    </form>
+                    <small class="text-muted">Keeps the title and every product link; the download name becomes the new file's. Up to @Model.MaxFileSizeMb MB.</small>
+                }
+            </div>
+        </div>
+
+        <div class="card card-default">
+            <div class="card-header"><h3 class="card-title">Products (@Model.Products.Count)</h3></div>
+            <div class="card-body">
+                @if (Model.Products.Count > 0)
+                {
+                    <table class="table table-sm table-bordered">
+                        <thead><tr><th>SKU</th><th>Product</th><th>Published</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var product in Model.Products)
+                            {
+                                <tr>
+                                    <td>@product.Sku</td>
+                                    <td><a href="@Url.Action("Edit", "Product", new { area = "Admin", id = product.Id })">@product.Name</a></td>
+                                    <td>@(product.Published ? "Yes" : "No")</td>
+                                    <td>
+                                        @if (Model.CanEdit)
+                                        {
+                                            <form asp-action="Unlink" asp-route-id="@Model.File.Id" method="post" class="d-inline">
+                                                <input type="hidden" name="productId" value="@product.Id" />
+                                                <button type="submit" class="btn btn-default btn-sm">Remove</button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                else
+                {
+                    <p class="text-muted">Not on any product yet.</p>
+                }
+
+                @if (Model.CanEdit)
+                {
+                    <button type="button" class="btn btn-primary mb-3"
+                            onclick="OpenWindow('@Url.Action("ProductAddPopup", "ProductDownloadsAdmin", new { area = "Admin", id = Model.File.Id })', 900, 850, true); return false;">
+                        <i class="fas fa-plus"></i> Add products...
+                    </button>
+                    <form asp-action="LinkSkus" asp-route-id="@Model.File.Id" method="post">
+                        <label for="skus">Or paste SKUs, one per line</label>
+                        <textarea id="skus" name="skus" rows="4" class="form-control mb-2"></textarea>
+                        <button type="submit" class="btn btn-default btn-sm"><i class="fas fa-link"></i> Add these SKUs</button>
+                    </form>
+                }
+            </div>
+        </div>
+
+        @if (Model.CanEdit)
+        {
+            <div class="card card-default">
+                <div class="card-body">
+                    <form asp-action="Delete" asp-route-id="@Model.File.Id" method="post"
+                          onsubmit="return confirm('Delete this file from every product? This can\'t be undone.');">
+                        <button type="submit" class="btn btn-danger"><i class="far fa-trash-alt"></i> Delete file</button>
+                        <small class="text-muted ml-2">Removes it from all @Model.Products.Count product(s) and deletes the stored file.</small>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+</section>

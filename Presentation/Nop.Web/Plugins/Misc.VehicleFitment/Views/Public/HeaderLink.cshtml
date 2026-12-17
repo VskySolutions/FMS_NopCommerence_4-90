@@ -1,0 +1,16 @@
+@model HeaderLinkModel
+@if (Model.VehicleName == null)
+{
+    <li><a href="@Model.Url">Shop by motorcycle</a></li>
+}
+else
+{
+    <li><a href="@Model.Url">Your bike: @Model.VehicleName</a></li>
+    @* A link, so the theme styles it like its neighbours; it posts the hidden form, since clearing changes the shopper's state *@
+    <li>
+        <a href="#" role="button" onclick="this.nextElementSibling.submit(); return false;">Clear</a>
+        <form method="post" asp-route="@VehicleFitmentDefaults.RouteClearVehicle" hidden>
+            <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+        </form>
+    </li>
+}

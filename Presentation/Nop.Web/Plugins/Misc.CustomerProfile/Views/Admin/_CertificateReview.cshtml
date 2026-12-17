@@ -1,0 +1,58 @@
+@model TaxExemptionCertificate
+@inject Nop.Plugin.Misc.CustomerProfile.Logic.IStoreClock Clock
+@inject Nop.Plugin.Misc.CustomerProfile.Services.IIssuingStateService IssuingStateService
+@{
+    // Approve and reject controls for one pending certificate: the customer card and the Tax exemptions list use this
+    const string P = CustomerProfileDefaults.LocalePrefix;
+    var emailId = "cp-cert-email-" + Model.Id;
+    var states = await IssuingStateService.GetStatesAsync();
+    var issuingState = IssuingStates.Find(Model.IssuingState, states);
+}
+<div class="cp-cert-review">
+    <div class="form-inline mt-1">
+        @* Prefilled with the customer's choice; the reviewer confirms or corrects it *@
+        <select class="form-control form-control-sm mb-1 cp-cert-approve-reason" aria-label="@T(P + "TaxExemption.Reason")">
+            <option value="0">@T(P + "TaxExemption.Reason.Select")</option>
+            @foreach (var reason in ExemptionReasons.All)
+            {
+                <option value="@((int)reason)" selected="@(reason == Model.ExemptionReason)">@T(P + "TaxExemption.Reason." + reason)</option>
+            }
+        </select>
+    </div>
+    <div class="form-inline mt-1">
+        @* Text typed before 1.0.20 that matched no state preselects nothing and shows beside the list; left empty, it is kept *@
+        <select class="form-control form-control-sm mr-1 cp-cert-approve-state" aria-label="@T(P + "TaxExemption.IssuingState")">
+            <option value="">@T(P + "TaxExemption.IssuingState.Select")</option>
+            @foreach (var state in states)
+            {
+                <option value="@state.Abbreviation" selected="@(state == issuingState)">@state.Name</option>
+            }
+        </select>
+        @if (issuingState == null && !string.IsNullOrWhiteSpace(Model.IssuingState))
+        {
+            <small class="text-muted">@string.Format(T(P + "TaxExemption.IssuingState.AsEntered").Text, Model.IssuingState)</small>
+        }
+    </div>
+    <div class="form-inline mt-1">
+        <input type="date" class="form-control form-control-sm mr-1 cp-cert-approve-date" aria-label="@T(P + "TaxExemption.ExpiresOn")"
+               value="@Model.ExpiresOn?.ToString("yyyy-MM-dd")" min="@Clock.Today.ToString("yyyy-MM-dd")" />
+        <button type="button" class="btn btn-success btn-xs cp-cert-approve" data-id="@Model.Id"
+                data-url="@Url.Action("CertificateApprove", "CustomerProfileAdmin", new { area = "Admin" })">
+            @T(P + "TaxExemption.Approve")
+        </button>
+    </div>
+    <div class="form-inline mt-1">
+        <input type="text" class="form-control form-control-sm mr-1 cp-cert-note" maxlength="@CustomerProfileDefaults.NoteMaxLength"
+               placeholder="@T(P + "TaxExemption.ReviewNote")" aria-label="@T(P + "TaxExemption.ReviewNote")" />
+        <button type="button" class="btn btn-danger btn-xs cp-cert-reject" data-id="@Model.Id"
+                data-url="@Url.Action("CertificateReject", "CustomerProfileAdmin", new { area = "Admin" })">
+            @T(P + "TaxExemption.Reject")
+        </button>
+    </div>
+    @* Not remembered: every page load starts ticked *@
+    <div class="form-check mt-1" title="@T(P + "TaxExemption.EmailCustomer.Hint")">
+        <input type="checkbox" class="form-check-input cp-cert-email" id="@emailId" checked />
+        <label class="form-check-label" for="@emailId">@T(P + "TaxExemption.EmailCustomer")</label>
+    </div>
+    <div class="text-danger small cp-cert-error" role="alert"></div>
+</div>

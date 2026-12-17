@@ -1,0 +1,45 @@
+@model ProductFileListModel
+@if (Model.Files.Count == 0)
+{
+    <p class="text-muted mb-0">No downloads on this product yet.</p>
+}
+else
+{
+    <table class="table table-sm table-bordered mb-0">
+        <thead>
+            <tr><th>Title</th><th>File</th><th>Size</th><th style="width: 90px">Order</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model.Files)
+            {
+                <tr>
+                    <td><a href="@Url.Action("Edit", "ProductDownloadsAdmin", new { area = "Admin", id = item.File.Id })">@item.File.Title</a></td>
+                    <td><a href="@Url.RouteUrl(ProductDownloadsDefaults.RouteFile, new { id = item.File.Id })" target="_blank" rel="noopener">@item.File.FileName</a></td>
+                    <td>@FileRules.FormatSize(item.File.SizeBytes)</td>
+                    <td>
+                        @if (Model.CanEdit)
+                        {
+                            <input type="number" class="form-control form-control-sm pd-order" value="@item.DisplayOrder" data-file-id="@item.File.Id"
+                                   aria-label="Order of @item.File.Title"
+                                   data-url="@Url.Action("ProductOrder", "ProductDownloadsAdmin", new { area = "Admin" })" />
+                        }
+                        else
+                        {
+                            @item.DisplayOrder
+                        }
+                    </td>
+                    <td>
+                        @if (Model.CanEdit)
+                        {
+                            <button type="button" class="btn btn-default btn-sm pd-unlink" data-file-id="@item.File.Id"
+                                    data-url="@Url.Action("ProductUnlink", "ProductDownloadsAdmin", new { area = "Admin" })">
+                                Remove
+                            </button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <small class="text-muted">Remove takes the file off this product only. Delete a file everywhere from its own page.</small>
+}

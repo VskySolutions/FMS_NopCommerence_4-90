@@ -1,0 +1,14 @@
+{
+  "Group": "Misc",
+  "FriendlyName": "Bin locations",
+  "SystemName": "Misc.BinLocation",
+  "Version": "2.03",
+  "SupportedVersions": [ "4.90" ],
+  "Author": "Custom",
+  "DisplayOrder": 1,
+  "FileName": "Nop.Plugin.Misc.BinLocation.dll",
+  "Description": "A warehouse bin (and overflow bin) per SKU for products and attribute combinations, edited on the product page or a bin manager, shown on the admin order page and the PDF invoice",
+  "LimitedToStores": [],
+  "LimitedToCustomerRoles": [],
+  "DependsOnSystemNames": []
+}

@@ -1,0 +1,19 @@
+@model VehicleBarModel
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@* Not a <form>: on the product page this sits inside the add-to-cart form, and browsers drop a form nested in another.
+   _VehicleSelectScript posts the choice; the selects have no names so add to cart doesn't send them. *@
+<div class="vehicle-fitment-select" data-options-url="@Url.RouteUrl(VehicleFitmentDefaults.RouteOptions)"
+     data-action="@Url.RouteUrl(VehicleFitmentDefaults.RouteSetVehicle)" data-return-url="@Model.ReturnUrl"
+     data-token="@Antiforgery.GetAndStoreTokens(Context).RequestToken">
+    @foreach (var level in Model.Levels)
+    {
+        <select data-level="@level.Level" aria-label="@level.Label" disabled="@(level.Options.Count == 0)">
+            <option value="">@level.Label</option>
+            @foreach (var option in level.Options)
+            {
+                <option value="@option">@option</option>
+            }
+        </select>
+    }
+    <button type="button" class="button-1">@Model.SubmitLabel</button>
+</div>

@@ -1,0 +1,572 @@
+﻿@model FoxNetSoft.Plugin.Payments.SquareWebPayments.Models.PaymentInfoModel
+@using FoxNetSoft.Plugin.Payments.SquareWebPayments.Extensions
+@{
+    Layout = "";
+}
+<div id="square-payment-was-sent" style="display:none;">
+    @T("FoxNetSoft.Plugin.Payments.SquareWebPayments.PaymentWasSent")
+</div>
+<div class="section" id="square-payment-form">
+    <p>@T("FoxNetSoft.Plugin.Payments.SquareWebPayments.Caption.PaymentMethod")</p>
+        <input type="hidden" asp-for="SquarePaymentToken">
+        <input type="hidden" asp-for="SquareBuyerVerificationToken">
+        <input type="hidden" asp-for="SquareErrors">
+        <input type="hidden" id="SquarePaymentMethod" name="SquarePaymentMethod" value="">
+        @if (Model.EnableApplePay)
+        {
+            <div id="apple-pay-button"></div>
+        }
+        @if (Model.EnableGooglePay)
+        {
+            <div id="square-google-pay-button"></div>
+        }
+        @if (Model.EnableAfterpay)
+        {
+            <div id="square-afterpay-button"></div>
+        }
+        @if (Model.EnableACHBankTransfer)
+        {
+            <fieldset class="buyer-inputs">
+                <input type="text"
+                       id="square-ach-given-name"
+                       autocomplete="given-name"
+                       aria-required="true"
+                       aria-label="First Name"
+                       required="required"
+                       placeholder="Given Name"
+                       name="givenName"
+                       value="@Model.BillingAddress?.FirstName"
+                       spellcheck="false" />
+
+                <input type="text"
+                       id="square-ach-family-name"
+                       autocomplete="family-name"
+                       aria-required="true"
+                       aria-label="Last Name"
+                       required="required"
+                       placeholder="Family Name"
+                       value="@Model.BillingAddress?.LastName"
+                       name="familyName"
+                       spellcheck="false" />
+            </fieldset>
+            <div class="buttons">
+                <button type="button" id="square-ach-button" class="button-1 checkout-button">Pay with Bank Account</button>
+            </div>
+        }
+        <div id="square-card-container"></div>
+        <div id="square-card-errors" role="alert"></div>
+</div>
+<div class="section square-payment-ajax-loading-block" style="display: none">
+    <div class="square-loading-image">
+        <img alt="" src="/Plugins/FoxNetSoft.SquareWebPayments/Styles/ajax_loader_large.gif">
+    </div>
+</div>
+<script>
+    if (typeof scriptpaypalpro === 'undefined') {
+        var scriptpaypalpro;
+    }
+    //the view can be rendered again by a checkout plugin, one set of the listeners is enough
+    if (typeof squareisleavingpage === 'undefined') {
+        var squareisleavingpage = false;
+        window.addEventListener('beforeunload', function () {
+            squareisleavingpage = true;
+        });
+        //the Back button can restore this page from the browser cache together with the overlay
+        window.addEventListener('pageshow', function (event) {
+            if (event.persisted) {
+                squareisleavingpage = false;
+                $("#foxnetsoftsqaureoverlay").remove();
+            }
+        });
+    }
+    var hasquaredirectcardpaymentconfirm = false;
+    var squaredirectcardtoken = "";
+    //details.method of the tokenize result (Card, Apple Pay, Google Pay...): Square's payment does not tell Apple Pay / Google Pay from a typed card
+    var squarepaymentmethod = "";
+
+    function showSquareOverlay() {
+        if ($("#foxnetsoftsqaureoverlay").length === 0)
+            $("body").append('<div id="foxnetsoftsqaureoverlay" style="background-color:grey;position:fixed;top:0;left:0;height:100%;width:100%;z-index:999"><div class="square-loading-image"><img alt="" src="/Plugins/FoxNetSoft.SquareWebPayments/Styles/ajax_loader_large.gif"></div></div>');
+    }
+
+    //the overlay stays until the next page opens, it is removed only when the checkout stays on this page
+    //(the standard one page checkout moved to the next step, the server returned an error)
+    function squareWatchCheckoutAdvance() {
+        var idlechecks = 0;
+        squareisleavingpage = false;
+        var watchtimer = setInterval(function () {
+            if (squareisleavingpage) {
+                clearInterval(watchtimer);
+                //the opening of the next page can be stopped by the customer
+                setTimeout(function () { $("#foxnetsoftsqaureoverlay").remove(); }, 60000);
+                return;
+            }
+            idlechecks = $.active > 0 ? 0 : idlechecks + 1;
+            if (idlechecks >= 8) {
+                clearInterval(watchtimer);
+                $("#foxnetsoftsqaureoverlay").remove();
+            }
+        }, 250);
+    }
+
+    function buildSquarePaymentRequest(payments, isafterpay) {
+        const req = payments.paymentRequest({
+            countryCode: @Html.Raw(Model.CountryCode.ToJsLiteral()),
+            currencyCode: @Html.Raw(Model.CurrencyCode.ToJsLiteral()),
+            total: {
+                amount: @Html.Raw(Model.OrderTotalText.ToJsLiteral()),
+                label: 'Total',
+            },
+            requestBillingContact: false,
+            requestShippingContact: true,
+            shippingContact: @Html.Raw(Model.ShippingContactJson),
+        });
+        if (isafterpay) {
+            // Note how afterpay has its own listeners
+            req.addEventListener('afterpay_shippingaddresschanged', function (_address) {
+                return {
+                    shippingOptions: [
+                        {
+                            amount: @Html.Raw(Model.ShippingAmountText.ToJsLiteral()),
+                            id: 'shipping-option-1',
+                            label: @Html.Raw(Model.ShippingMethod.ToJsLiteral()),
+                            total: {
+                                amount: @Html.Raw(Model.OrderTotalText.ToJsLiteral()),
+                                label: 'Total',
+                            }
+                        }
+                    ],
+                };
+            });
+
+            req.addEventListener('afterpay_shippingoptionchanged', function (_option) {
+                // This event listener is for information purposes only.
+                // Changes here (or values returned) will not affect the Afterpay/Clearpay PaymentRequest.
+            });
+        }
+
+        return req;
+    }
+
+    // This function tokenizes a payment method.
+    // The ‘error’ thrown from this async function denotes a failed tokenization,
+    // which is due to buyer error (such as an expired card). It is up to the
+    // developer to handle the error and provide the buyer the chance to fix
+    // their mistakes.
+    async function tokenizeSquare(paymentMethod, verificationDetails) {
+        //a card verifies the buyer (SCA, 3D secure) inside tokenize
+        const tokenResult = verificationDetails
+            ? await paymentMethod.tokenize(verificationDetails)
+            : await paymentMethod.tokenize();
+
+        if (tokenResult.status === 'OK') {
+            squarepaymentmethod = (tokenResult.details && tokenResult.details.method) || "";
+            return tokenResult.token;
+        } else {
+            let errorMessage = `Tokenization failed-status: ${tokenResult.status}`;
+            if (tokenResult.errors) {
+                errorMessage += ` and errors: ${JSON.stringify(
+                    tokenResult.errors
+                )}`;
+            }
+            throw new Error(errorMessage);
+        }
+    }
+
+    function getSquareVerificationDetails() {
+        return {
+            amount: @Html.Raw(Model.OrderTotalText.ToJsLiteral()),
+            currencyCode: @Html.Raw(Model.CurrencyCode.ToJsLiteral()),
+            intent: "CHARGE",  //Allowed values: "CHARGE", "STORE"
+            billingContact: @Html.Raw(Model.BillingContactJson)
+        };
+    }
+
+    //digital wallets: Square's tokenize takes no verification details for them, verifyBuyer stays until Square retires it
+    async function verifySquareBuyer(payments, token, shouldVerify) {
+        if (!shouldVerify || typeof payments.verifyBuyer !== 'function')
+            return "";
+        //Initiate SCA flow + 3D secure
+        const verificationResults = await payments.verifyBuyer(
+            token,
+            getSquareVerificationDetails()
+        );
+        return verificationResults.token;
+    }
+
+    //the token is received: keep it in the form and advance the checkout
+    function squareTokenReceived(token, verificationToken) {
+        document.getElementById("square-card-errors").textContent = "";
+        document.getElementById("SquareErrors").value = "";
+        document.getElementById('SquarePaymentToken').value = token;
+        document.getElementById('SquareBuyerVerificationToken').value = verificationToken;
+        var squarepaymentmethodinput = document.getElementById('SquarePaymentMethod');
+        if (squarepaymentmethodinput)
+            squarepaymentmethodinput.value = squarepaymentmethod;
+        // POST the nonce form to the payment processing page
+        $("#square-payment-form").hide();
+        $("#square-payment-was-sent").show();
+        showSquareOverlay();
+        squareWatchCheckoutAdvance();
+        hasquaredirectcardpaymentconfirm = true;
+
+        if (squareTryAdvanceCheckout()) {
+            return;
+        }
+        @if (Model.OnePageCheckoutPlugin)
+        {
+        <text>
+                $('.confirm-order-button').click();
+                $("#checkoutForm").find("button[data-complete]").click();
+        </text>
+        }
+        else
+        {
+            <text>
+                $('.payment-info-next-step-button').click();
+                $('.confirm-order-next-step-button').click();
+            </text>
+        }
+    }
+
+    //advances the standard nopCommerce checkout to the next step.
+    //returns true when a mechanism was found, false otherwise (multi-step checkout).
+    function squareTryAdvanceCheckout() {
+        //the saved inline onclick of the checkout button (see squareDirectInit).
+        //run it the way the browser runs inline handlers - as a function body with 'event' in scope,
+        //otherwise a handler like 'PaymentInfo.save(); return false;' breaks eval with 'return not in function'
+        if (typeof scriptpaypalpro !== 'undefined' && scriptpaypalpro && scriptpaypalpro.length !== 0) {
+            try {
+                var advancebutton = $('.payment-info-next-step-button');
+                var fakeevent = { preventDefault: function () { }, stopPropagation: function () { } };
+                new Function('event', scriptpaypalpro).call(advancebutton.length ? advancebutton[0] : window, fakeevent);
+                return true;
+            } catch (e) {
+                console.error('Square plugin: saved checkout onclick failed', e);
+                //fall through to the fallback below
+            }
+        }
+        @if (!Model.OnePageCheckoutPlugin)
+        {
+        <text>
+        //standard one-page checkout when the button has no inline onclick (custom theme, CSP)
+        if (typeof PaymentInfo !== 'undefined' && typeof Checkout !== 'undefined'
+            && typeof PaymentInfo.save === 'function' && PaymentInfo.form) {
+            PaymentInfo.save();
+            return true;
+        }
+        </text>
+        }
+        return false;
+    }
+
+    //verifyMode: 'card' verifies inside tokenize, 'wallet' with verifyBuyer, 'ach' gets the token from the ontokenization event, 'none' does not verify
+    async function handlePaymentMethodSubmission(payments, event, paymentMethod, verifyMode) {
+        //event.stopPropagation();
+        if ($('#square-payment-form').length === 0) {
+            //square form is not on the page (another payment method is selected), restore the native behaviour
+            squareTryAdvanceCheckout();
+            return true;
+        }
+        if (hasquaredirectcardpaymentconfirm) {
+            //payment token has already been received, advance the checkout (manual click on Continue)
+            squareTryAdvanceCheckout();
+            return true;
+        }
+        event.preventDefault();
+
+        var checkoutform = "";
+        if ($("#form-fns-simplecheckout").length == 1)
+            checkoutform = "#form-fns-simplecheckout";
+        else if ($("#form-fns-moderncheckout").length == 1)
+            checkoutform = "#form-fns-moderncheckout";
+        else if ($("#checkoutForm").length == 1)
+            checkoutform = "#checkoutForm";
+        if (checkoutform != "") {
+            //validation of the form
+            var $form = $(checkoutform);
+            if (!$form.valid()) {
+                var validator = $form.data('validator');
+                var messages = [];
+                if (validator && validator.errorList) {
+                    $.each(validator.errorList, function (i, e) {
+                        messages.push(e.message);
+                    });
+                }
+                if (messages.length === 0)
+                    messages.push(@Html.Raw(T("FoxNetSoft.Plugin.Payments.SquareWebPayments.FillRequiredFields").Text.ToJsLiteral()));
+
+                alert(messages.join('\n'));
+                if (validator && validator.errorList && validator.errorList.length) {
+                    var firstEl = validator.errorList[0].element;
+                    if (firstEl && $(firstEl).offset()) {
+                        $('html, body').animate({ scrollTop: $(firstEl).offset().top - 100 }, 200);
+                        $(firstEl).trigger('focus');
+                    }
+                }
+                return false;
+            }
+        }
+        showSquareOverlay();
+
+        //terms of service
+        var termOfServiceOk = true;
+        var termsofservice = $('#termsofservice');
+        if ($('#termsofservice').length === 0)
+            termsofservice = $('#terms-of-service');
+        if (termsofservice.length > 0 && !termsofservice.is(":hidden")) {
+            //terms of service element exists
+            if (!termsofservice.is(':checked')) {
+                var readterms = $("#terms-of-service-warning-box");
+                if (readterms.length === 0)
+                    readterms = $('#read-terms');
+                readterms.dialog();
+                termOfServiceOk = false;
+            } else {
+                termOfServiceOk = true;
+            }
+        }
+        if (!termOfServiceOk) {
+            $("#foxnetsoftsqaureoverlay").remove();
+            return false;
+        }
+
+        if (verifyMode === 'ach') {
+            //the bank window of Plaid opens over the page, the token comes to the ontokenization listener
+            $("#foxnetsoftsqaureoverlay").remove();
+            try {
+                await paymentMethod.tokenize({
+                    accountHolderName: $("#square-ach-given-name").val() + ' ' + $("#square-ach-family-name").val(),
+                    intent: 'CHARGE',
+                    amount: @Html.Raw(Model.OrderTotalText.ToJsLiteral()),
+                    currency: @Html.Raw(Model.CurrencyCode.ToJsLiteral())
+                });
+            } catch (e) {
+                console.error(e);
+                SquareErrorMessage(e.message);
+            }
+            return false;
+        }
+
+        const cardVerificationDetails = verifyMode === 'card'
+            ? Object.assign(getSquareVerificationDetails(), { customerInitiated: true, sellerKeyedIn: false })
+            : null;
+
+        tokenizeSquare(paymentMethod, cardVerificationDetails)
+            .then((token) =>
+            {
+                //Set verification token value in nonce-form
+                verifySquareBuyer(payments, token, verifyMode === 'wallet').then((verificationToken) =>
+                {
+                    squareTokenReceived(token, verificationToken);
+                }).catch((e) => {
+                    console.error(e);
+                    SquareErrorMessage(e.message);
+                    event.preventDefault();
+                });
+            }).catch((e) =>
+            {
+                console.error(e);
+                SquareErrorMessage(e.message);
+                event.preventDefault();
+            });
+        return false;
+    }
+    function SquareErrorMessage(message) {
+        message = String(message || '');
+        if (message.indexOf('[{') !== -1) {
+            try {
+                var errmessages = [];
+                var errors = JSON.parse(message.substring(message.indexOf('[{')));
+                for (var error of errors) {
+                    errmessages.push(error.message);
+                }
+                message = errmessages.join(', ');
+            }
+            catch {
+            }
+        }
+        document.getElementById("square-card-errors").textContent = message;
+        document.getElementById("SquareErrors").value = message;
+        //$('.square-payment-ajax-loading-block').hide();
+        $("#foxnetsoftsqaureoverlay").remove();
+        console.error(message);
+    }
+
+    async function initializeSquareCard(payments) {
+        const card = await payments.card();
+        await card.attach('#square-card-container');
+        return card;
+    }
+    async function initializeSquareGooglePay(payments, paymentRequest) {
+        const googlePay = await payments.googlePay(paymentRequest);
+        await googlePay.attach('#square-google-pay-button');
+        return googlePay;
+    }
+    async function initializeSquareApplePay(payments, paymentRequest) {
+        const applePay = await payments.applePay(paymentRequest);
+        // Note: You do not need to `attach` applePay.
+        return applePay;
+    }
+    async function initializeSquareAfterpay(payments, paymentRequest) {
+        const afterpay = await payments.afterpayClearpay(paymentRequest);
+        await afterpay.attach('#square-afterpay-button');
+        return afterpay;
+    }
+    async function initializeSquareACH(payments) {
+        //redirectURI cannot contain query parameters
+        const ach = await payments.ach(
+            {
+                redirectURI: window.location.origin + window.location.pathname
+            });
+        return ach;
+    }
+    async function squareDirectInit() {
+        if (!window.Square) {
+            throw new Error('Square.js failed to load properly');
+        }
+        if (typeof scriptpaypalpro === 'undefined') {
+            scriptpaypalpro = $('.payment-info-next-step-button').attr("onclick");
+        }
+        /*if (squaredirectcardtoken.length > 0)
+            {
+                $('#SquareBuyerVerificationToken').val(squaredirectcardtoken);
+                $("#square-payment-form").hide();
+                $("#square-payment-was-sent").show();
+                $('.payment-info-next-step-button, .confirm-order-button').show();
+                $("#checkoutForm").find("button[data-complete]").show();
+                return;
+            }
+        */
+        $('.square-payment-ajax-loading-block').show();
+        const payments = window.Square.payments(@Html.Raw(Model.ApplicationID.ToJsLiteral()), @Html.Raw(Model.LocationId.ToJsLiteral()));
+        //only the wallets use it, and it must not stop the card form: it fails without a country
+        var paymentRequest = null;
+        @if ((Model.EnableGooglePay || Model.EnableApplePay || Model.EnableAfterpay) && !string.IsNullOrEmpty(Model.CountryCode))
+        {
+            <text>
+            try {
+                paymentRequest = buildSquarePaymentRequest(payments, @(Model.EnableAfterpay.ToString().ToLower()));
+            } catch (e) {
+                console.error('Square payment request failed', e);
+            }
+            </text>
+        }
+
+        initializeSquareCard(payments).then((card) => {
+            @if (Model.OnePageCheckoutPlugin)
+            {
+                <text>
+                //$('#square-payment-pay-widget').hide();
+                $('.confirm-order-button').show().prop("onclick", null).unbind().click(async function (event) {
+                    await handlePaymentMethodSubmission(payments, event, card, 'card');
+                });
+                $("#checkoutForm").find("button[data-complete]").show().prop("onclick", null).unbind().click(async function (event) {
+                    await handlePaymentMethodSubmission(payments, event, card, 'card');
+                });
+                </text>
+            }
+            else
+            {
+                <text>
+                $('.payment-info-next-step-button').show().prop("onclick", null).unbind().click(async function (event) {
+                    await handlePaymentMethodSubmission(payments, event, card, 'card');
+                });
+                </text>
+            }
+            $('.square-payment-ajax-loading-block').hide();
+        }).catch((e) => {
+            alert('Initializing Card failed');
+            console.error('Initializing Card failed', e);
+            return;
+        });
+        @if (Model.EnableGooglePay)
+        {
+            <text>
+            if (paymentRequest && !!(window.PaymentRequest)) {
+                initializeSquareGooglePay(payments, paymentRequest).then((googlePay) => {
+                    const googlePayButton = document.getElementById('square-google-pay-button');
+                    googlePayButton.addEventListener('click', async function (event) {
+                        await handlePaymentMethodSubmission(payments, event, googlePay, 'wallet');
+                    });
+                }).catch((e) => console.error('Initializing Google Pay failed', e));
+            }
+            </text>
+        }
+        @if (Model.EnableApplePay)
+        {
+            <text>
+            if (paymentRequest && window.ApplePaySession) {
+                initializeSquareApplePay(payments, paymentRequest).then((applePay) => {
+                    const applePayButton = document.getElementById('apple-pay-button');
+                    applePayButton.addEventListener('click', async function (event) {
+                        await handlePaymentMethodSubmission(payments, event, applePay, 'wallet');
+                    });
+                }).catch((e) => console.error('Initializing Apple Pay failed', e));
+            }
+            </text>
+        }
+        @if (Model.EnableAfterpay)
+        {
+            <text>
+            if (paymentRequest) {
+                initializeSquareAfterpay(payments, paymentRequest).then((afterpay) => {
+                    const afterpayButton = document.getElementById('square-afterpay-button');
+                    afterpayButton.addEventListener('click', async function (event) {
+                        await handlePaymentMethodSubmission(payments, event, afterpay, 'none');
+                    });
+                }).catch((e) => console.error('Initializing Afterpay/Clearpay failed', e));
+            }
+            </text>
+        }
+        @if (Model.EnableACHBankTransfer)
+        {
+            <text>
+            initializeSquareACH(payments).then((ach) => {
+                ach.addEventListener('ontokenization', function (event) {
+                    const { tokenResult, error } = event.detail;
+                    if (error) {
+                        SquareErrorMessage(error.message || error);
+                    }
+                    else if (tokenResult.status === 'OK') {
+                        squarepaymentmethod = (tokenResult.details && tokenResult.details.method) || "";
+                        squareTokenReceived(tokenResult.token, "");
+                    }
+                    else {
+                        SquareErrorMessage(`Tokenization failed-status: ${tokenResult.status}`);
+                    }
+                });
+                const achButton = document.getElementById('square-ach-button');
+                achButton.addEventListener('click', async function (event) {
+                    await handlePaymentMethodSubmission(payments, event, ach, 'ach');  // tokenize
+                });
+            }).catch((e) => console.error('Initializing ACH failed', e));
+            </text>
+        }
+
+        $(document).on('accordion_section_opened', function (data) {
+           if (data && (data.currentSectionId == 'opcpayment_methodbilling' || data.previousSectionId == 'opc-payment_info')) {
+                 $('.payment-info-next-step-button, .confirm-order-button').show();
+           }
+        });
+    }
+
+    //about 30 seconds: square.js can be blocked by a browser extension or a firewall
+    var squareloadingattempts = 600;
+    async function deferjqueryloading(method) {
+        if (window.jQuery && typeof $ == 'function' && window.Square) {
+            try {
+                await method();
+            } catch (e) {
+                console.error('Initializing Square failed', e);
+                $('.square-payment-ajax-loading-block').hide();
+                SquareErrorMessage(e.message);
+            }
+        }
+        else if (--squareloadingattempts > 0)
+            setTimeout(async function () { await deferjqueryloading(method) }, 50);
+        else
+            document.getElementById("square-card-errors").textContent = @Html.Raw(Model.LibraryNotLoadedMessage.ToJsLiteral());
+    }
+    deferjqueryloading(squareDirectInit);
+</script>

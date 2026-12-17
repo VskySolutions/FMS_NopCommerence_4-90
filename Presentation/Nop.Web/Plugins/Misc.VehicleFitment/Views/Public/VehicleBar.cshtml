@@ -1,0 +1,148 @@
+@model VehicleBarModel
+@{
+    var id = "vehicle-fitment-" + Guid.NewGuid().ToString("N")[..8];
+    var hasVehicle = Model.VehicleName != null;
+}
+
+<style>
+    .vehicle-fitment { margin: 0 0 20px; padding: 12px 15px; border: 1px solid #ddd; background: #f9f9f9; }
+    .vehicle-fitment form, .vehicle-fitment .vehicle-fitment-select { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 8px 4px 0; }
+    .vehicle-fitment select { min-width: 140px; height: 36px; }
+    .vehicle-fitment .vehicle-fitment-fit { margin: 0 0 6px; font-size: 16px; }
+    .vehicle-fitment .vehicle-fitment-fit.fits { color: #2e7d32; }
+    .vehicle-fitment .vehicle-fitment-fit.no-fit { color: #c62828; }
+    .vehicle-fitment summary { cursor: pointer; display: inline-block; margin-top: 4px; text-decoration: underline; }
+    /* Product page: "Options: [My bike][All]" switch, FMS tokens; the selected half is tinted, not filled (navy fill is for the page's main action) */
+    .vehicle-fitment-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+    .vehicle-fitment-switch + details { margin-left: auto; }
+    .vehicle-fitment-actions details[open] { flex-basis: 100%; margin-left: 0; }
+    .vehicle-fitment-actions summary { margin-top: 0; }
+    .vehicle-fitment-switch { display: inline-flex; align-items: center; gap: 10px; }
+    .vehicle-fitment-switch-label { color: var(--ink-muted, #525d6e); }
+    .vehicle-fitment-switch-buttons { display: inline-flex; }
+    .vehicle-fitment-switch-buttons > * {
+        display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px;
+        border: 1px solid var(--navy-700, #163a6b); background: var(--surface, #fff); color: var(--navy-700, #163a6b);
+        font-family: var(--font-display, inherit); font-size: 14px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+        text-decoration: none; transition: background-color var(--ease-std, .3s ease);
+    }
+    .vehicle-fitment-switch-buttons > :first-child { border-radius: var(--radius-md, 4px) 0 0 var(--radius-md, 4px); }
+    .vehicle-fitment-switch-buttons > :last-child { border-radius: 0 var(--radius-md, 4px) var(--radius-md, 4px) 0; border-left: 0; }
+    .vehicle-fitment-switch-buttons > [aria-current] { background: var(--navy-50, #e8eef7); box-shadow: inset 0 -3px 0 var(--navy-700, #163a6b); }
+    .vehicle-fitment-switch-buttons > a:hover, .vehicle-fitment-switch-buttons > a:focus-visible { background: var(--navy-50, #e8eef7); }
+    .vehicle-fitment-switch-buttons > a:focus-visible { outline: 2px solid var(--link, #1b5cb8); outline-offset: 2px; }
+</style>
+
+<div class="vehicle-fitment" id="@id" data-dead-values="@string.Join(",", Model.DeadValueIds)">
+    @if (Model.IsProductPage)
+    {
+        if (Model.Fit?.IsMapped == true)
+        {
+            if (!hasVehicle)
+            {
+                <p class="vehicle-fitment-fit">Check that this part fits your vehicle:</p>
+            }
+            else if (Model.Fit.Fits)
+            {
+                <p class="vehicle-fitment-fit fits">&#10003; Fits your <strong>@Model.VehicleName</strong></p>
+            }
+            else
+            {
+                <p class="vehicle-fitment-fit no-fit">&#10007; Doesn't fit your <strong>@Model.VehicleName</strong></p>
+            }
+        }
+        @* A part that doesn't fit already says so *@
+        if (hasVehicle && Model.DeadValueIds.Count > 0 && Model.Fit?.Fits != false)
+        {
+            <p class="vehicle-fitment-fit no-fit" role="status" hidden data-option-warning>&#10007; This choice may not fit your <strong>@Model.VehicleName</strong></p>
+        }
+    }
+    else if (hasVehicle)
+    {
+        <span>Shopping for <strong>@Model.VehicleName</strong>.</span>
+        if (Model.CanToggle)
+        {
+            <form method="post" asp-route="@VehicleFitmentDefaults.RouteShowAll">
+                <input type="hidden" name="showAll" value="@(Model.ShowAll ? "false" : "true")" />
+                <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                <span>@(Model.ShowAll ? "Showing all parts." : "Showing only parts that fit.")</span>
+                <button type="submit" class="button-2">@(Model.ShowAll ? "Only parts that fit" : "Show all parts")</button>
+            </form>
+        }
+        <form method="post" asp-route="@VehicleFitmentDefaults.RouteClearVehicle">
+            <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+            <button type="submit" class="button-2">Clear vehicle</button>
+        </form>
+    }
+
+    @if (hasVehicle)
+    {
+        <div class="vehicle-fitment-actions">
+            @if (Model.IsProductPage && Model.OptionsNarrowed != null)
+            {
+                var narrowed = Model.OptionsNarrowed.Value;
+                @* The current half isn't a link; the other reloads the page with (or without) ?alloptions=1 *@
+                <div class="vehicle-fitment-switch" role="group" aria-labelledby="@(id)-options">
+                    <span class="vehicle-fitment-switch-label" id="@(id)-options">Options:</span>
+                    <span class="vehicle-fitment-switch-buttons">
+                        @if (narrowed)
+                        {
+                            <span aria-current="true">My bike</span>
+                            <a href="@Model.OptionsToggleUrl">All</a>
+                        }
+                        else
+                        {
+                            <a href="@Model.OptionsToggleUrl">My bike</a>
+                            <span aria-current="true">All</span>
+                        }
+                    </span>
+                </div>
+            }
+            <details>
+                <summary>Change vehicle</summary>
+                @await Html.PartialAsync(VehicleFitmentDefaults.ViewsPath + "/Public/_VehicleSelect.cshtml", Model)
+            </details>
+        </div>
+    }
+    else
+    {
+        @await Html.PartialAsync(VehicleFitmentDefaults.ViewsPath + "/Public/_VehicleSelect.cshtml", Model)
+    }
+</div>
+
+@await Html.PartialAsync(VehicleFitmentDefaults.ViewsPath + "/Public/_VehicleSelectScript.cshtml", id)
+
+@if (Model.IsProductPage && hasVehicle && Model.DeadValueIds.Count > 0 && Model.Fit?.Fits != false)
+{
+    @* Only warns: the part can still be added, as fleet orders mix bikes. An attribute nopCommerce has hidden (its condition
+       isn't met) doesn't count; conditions are re-applied by ajax, hence the second check after it *@
+    <script asp-location="Footer">
+        (function () {
+            var root = document.getElementById('@id');
+            var dead = root.dataset.deadValues.split(',');
+            var warning = root.querySelector('[data-option-warning]');
+            var fits = root.querySelector('.vehicle-fitment-fit.fits');
+            function shown(input) {
+                var box = document.getElementById(input.name.replace('product_attribute_', 'product_attribute_input_'));
+                return !box || box.offsetParent !== null;
+            }
+            function check() {
+                var hit = Array.prototype.some.call(document.querySelectorAll('[name^="product_attribute_"]'), function (input) {
+                    // product_attribute_5, not a date picker's product_attribute_5_day
+                    return /^product_attribute_\d+$/.test(input.name) && (input.tagName === 'SELECT' || input.checked)
+                        && dead.indexOf(input.value) >= 0 && shown(input);
+                });
+                warning.hidden = !hit;
+                if (fits)
+                    fits.hidden = hit;
+            }
+            document.addEventListener('change', function (e) {
+                if (e.target.name && e.target.name.indexOf('product_attribute_') === 0)
+                    check();
+            });
+            if (window.jQuery)
+                jQuery(document).ajaxComplete(check);
+            check();
+        })();
+    </script>
+}

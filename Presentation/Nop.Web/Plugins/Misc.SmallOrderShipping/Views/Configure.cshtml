@@ -1,0 +1,207 @@
+@model Nop.Plugin.Misc.SmallOrderShipping.Models.ConfigurationModel
+
+@{
+    Layout = "_ConfigurePlugin";
+
+    //dropdowns rather than radio buttons: the per-store override checkbox needs one element id per setting
+    var subtotalBases = new List<SelectListItem>
+    {
+        new(T("Plugins.Misc.SmallOrderShipping.Fields.SubtotalBasis.AfterDiscounts").Text, "0"),
+        new(T("Plugins.Misc.SmallOrderShipping.Fields.SubtotalBasis.BeforeOrderDiscounts").Text, "1")
+    };
+    var exclusionModes = new List<SelectListItem>
+    {
+        new(T("Plugins.Misc.SmallOrderShipping.Fields.ExclusionMode.WaiveFee").Text, "0"),
+        new(T("Plugins.Misc.SmallOrderShipping.Fields.ExclusionMode.LeaveOut").Text, "1")
+    };
+}
+
+@await Component.InvokeAsync("StoreScopeConfiguration")
+<form asp-controller="MiscSmallOrderShipping" asp-action="Configure" method="post" id="small-order-shipping-form">
+    <div class="cards-group">
+
+        @* ---- general ---- *@
+        <div class="card card-default">
+            <div class="card-header">@T("Plugins.Misc.SmallOrderShipping.Cards.General")</div>
+            <div class="card-body">
+                <div class="form-group row">
+                    <div class="col-md-3">
+                        <nop-override-store-checkbox asp-for="Enabled_OverrideForStore" asp-input="Enabled" asp-store-scope="@Model.ActiveStoreScopeConfiguration" />
+                        <nop-label asp-for="Enabled" />
+                    </div>
+                    <div class="col-md-9">
+                        <nop-editor asp-for="Enabled" />
+                        <span asp-validation-for="Enabled"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @* ---- fee amount ---- *@
+        <div class="card card-default">
+            <div class="card-header">@T("Plugins.Misc.SmallOrderShipping.Cards.FeeAmount")</div>
+            <div class="card-body">
+                <div class="form-group row">
+                    <div class="col-md-3">
+                        <nop-override-store-checkbox asp-for="ThresholdAmount_OverrideForStore" asp-input="ThresholdAmount" asp-store-scope="@Model.ActiveStoreScopeConfiguration" />
+                        <nop-label asp-for="ThresholdAmount" />
+                    </div>
+                    <div class="col-md-9">
+                        <nop-editor asp-for="ThresholdAmount" />
+                        <span asp-validation-for="ThresholdAmount"></span>
+                    </div>
+                </div>
+                <div class="form-group row">
+                    <div class="col-md-3">
+                        <nop-override-store-checkbox asp-for="FeeAmount_OverrideForStore" asp-input="FeeAmount" asp-store-scope="@Model.ActiveStoreScopeConfiguration" />
+                        <nop-label asp-for="FeeAmount" />
+                    </div>
+                    <div class="col-md-9">
+                        <nop-editor asp-for="FeeAmount" />
+                        <span asp-validation-for="FeeAmount"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @* ---- when the fee applies ---- *@
+        <div class="card card-default">
+            <div class="card-header">@T("Plugins.Misc.SmallOrderShipping.Cards.Conditions")</div>
+            <div class="card-body">
+                <div class="form-group row">
+                    <div class="col-md-3">
+                        <nop-override-store-checkbox asp-for="SubtotalBasis_OverrideForStore" asp-input="SubtotalBasis" asp-store-scope="@Model.ActiveStoreScopeConfiguration" />
+                        <nop-label asp-for="SubtotalBasis" />
+                    </div>
+                    <div class="col-md-9">
+                        <nop-select asp-for="SubtotalBasis" asp-items="subtotalBases" />
+                    </div>
+                </div>
+                <div class="form-group row">
+                    <div class="col-md-3">
+                        <nop-override-store-checkbox asp-for="RequireShippedItem_OverrideForStore" asp-input="RequireShippedItem" asp-store-scope="@Model.ActiveStoreScopeConfiguration" />
+                        <nop-label asp-for="RequireShippedItem" />
+                    </div>
+                    <div class="col-md-9">
+                        <nop-editor asp-for="RequireShippedItem" />
+                    </div>
+                </div>
+                <div class="form-group row">
+                    <div class="col-md-3">
+                        <nop-override-store-checkbox asp-for="SuppressWhenShippingCharged_OverrideForStore" asp-input="SuppressWhenShippingCharged" asp-store-scope="@Model.ActiveStoreScopeConfiguration" />
+                        <nop-label asp-for="SuppressWhenShippingCharged" />
+                    </div>
+                    <div class="col-md-9">
+                        <nop-editor asp-for="SuppressWhenShippingCharged" />
+                    </div>
+                </div>
+                <div class="form-group row">
+                    <div class="col-md-3">
+                        <nop-override-store-checkbox asp-for="SelectedExemptCustomerRoleIds_OverrideForStore" asp-input="SelectedExemptCustomerRoleIds" asp-store-scope="@Model.ActiveStoreScopeConfiguration" />
+                        <nop-label asp-for="SelectedExemptCustomerRoleIds" />
+                    </div>
+                    <div class="col-md-9">
+                        <nop-select asp-for="SelectedExemptCustomerRoleIds" asp-items="Model.AvailableCustomerRoles" asp-multiple="true" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @* ---- exclusions ---- *@
+        <div class="card card-default">
+            <div class="card-header">@T("Plugins.Misc.SmallOrderShipping.Cards.Exclusions")</div>
+            <div class="card-body">
+                <div class="form-group row">
+                    <div class="col-md-3">
+                        <nop-override-store-checkbox asp-for="ExclusionMode_OverrideForStore" asp-input="ExclusionMode" asp-store-scope="@Model.ActiveStoreScopeConfiguration" />
+                        <nop-label asp-for="ExclusionMode" />
+                    </div>
+                    <div class="col-md-9">
+                        <nop-select asp-for="ExclusionMode" asp-items="exclusionModes" />
+                    </div>
+                </div>
+                <div class="form-group row">
+                    <div class="col-md-3">
+                        <nop-override-store-checkbox asp-for="SelectedExcludedCategoryIds_OverrideForStore" asp-input="SelectedExcludedCategoryIds" asp-store-scope="@Model.ActiveStoreScopeConfiguration" />
+                        <nop-label asp-for="SelectedExcludedCategoryIds" />
+                    </div>
+                    <div class="col-md-9">
+                        <nop-select asp-for="SelectedExcludedCategoryIds" asp-items="Model.AvailableCategories" asp-multiple="true" />
+                    </div>
+                </div>
+                <div class="form-group row">
+                    <div class="col-md-3">
+                        <nop-override-store-checkbox asp-for="ExcludedProductIds_OverrideForStore" asp-input="ExcludedProductIds" asp-store-scope="@Model.ActiveStoreScopeConfiguration" />
+                        <nop-label asp-for="ExcludedProductIds" />
+                    </div>
+                    <div class="col-md-9">
+                        <div class="input-group">
+                            <nop-editor asp-for="ExcludedProductIds" />
+                            <div class="input-group-btn">
+                                <button type="button" class="btn btn-info"
+                                        onclick="javascript:OpenWindow('@Url.Action("ProductAddPopup", "MiscSmallOrderShipping", new { btnId = "small-order-shipping-refresh-products", productIdsInput = Html.IdFor(model => model.ExcludedProductIds) })', 800, 850, true); return false;">
+                                    @T("Plugins.Misc.SmallOrderShipping.Fields.ExcludedProducts.Choose")
+                                </button>
+                                <button type="button" id="small-order-shipping-refresh-products" style="display: none"></button>
+                            </div>
+                        </div>
+                        <div id="small-order-shipping-product-names" class="text-blue mt-1"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @* ---- order subtotal discount exclusions ---- *@
+        <div class="card card-default">
+            <div class="card-header">@T("Plugins.Misc.SmallOrderShipping.Cards.DiscountExclusions")</div>
+            <div class="card-body">
+                <div class="form-group row">
+                    <div class="col-md-3">
+                        <nop-override-store-checkbox asp-for="DiscountExclusionsEnabled_OverrideForStore" asp-input="DiscountExclusionsEnabled" asp-store-scope="@Model.ActiveStoreScopeConfiguration" />
+                        <nop-label asp-for="DiscountExclusionsEnabled" />
+                    </div>
+                    <div class="col-md-9">
+                        <nop-editor asp-for="DiscountExclusionsEnabled" />
+                    </div>
+                </div>
+                <div class="form-group row">
+                    <div class="col-md-3">
+                        <nop-override-store-checkbox asp-for="DiscountExcludedProductIds_OverrideForStore" asp-input="DiscountExcludedProductIds" asp-store-scope="@Model.ActiveStoreScopeConfiguration" />
+                        <nop-label asp-for="DiscountExcludedProductIds" />
+                    </div>
+                    <div class="col-md-9">
+                        <nop-editor asp-for="DiscountExcludedProductIds" />
+                        <span asp-validation-for="DiscountExcludedProductIds"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-group row">
+            <div class="col-md-9 offset-md-3">
+                <button type="submit" name="save" class="btn btn-primary">@T("Admin.Common.Save")</button>
+            </div>
+        </div>
+    </div>
+</form>
+
+<script>
+    $(function () {
+        //---- excluded product names, refreshed after the picker popup writes ids ----
+        var $productIds = $('#@Html.IdFor(m => m.ExcludedProductIds)');
+        function loadProductNames() {
+            $.ajax({
+                cache: false,
+                type: 'POST',
+                url: '@Url.Action("LoadProductFriendlyNames", "MiscSmallOrderShipping")',
+                data: addAntiForgeryToken({ productIds: $productIds.val() }),
+                success: function (data) { $('#small-order-shipping-product-names').text(data.Text); }
+            });
+        }
+        $('#small-order-shipping-refresh-products').on('click', function () {
+            loadProductNames();
+            return false;
+        });
+        loadProductNames();
+    });
+</script>
